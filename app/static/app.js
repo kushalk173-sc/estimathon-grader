@@ -65,10 +65,11 @@ let projectorRegistrationRequested = false;
 let answerDraft = null;
 let answerRequest = 0;
 let answerReloading = 0;
-let toastTimer;
+let toastTimer, toastHandler;
 let paperDownloads = null;
 let paperDownloadGeneration = 0;
 let logSearch = '';
+let rulesDraft = null;
 let auditSearch = '';
 let connection = null;
 let lastBoard = null;
@@ -306,7 +307,7 @@ function noPending() {
 
 function showEntryError(message) {
   const target = $('#entry-error');
-  if (target) target.innerHTML = `<div class="error-box">${esc(message)}</div>`;
+  if (target) target.innerHTML = `<div class="error-box entry-failure">${esc(message)}</div>`;
   else notify(message, true);
 }
 
@@ -319,6 +320,8 @@ function signedOut(message = '') {
   clearPaperDownloads();
   session = null;
   state = null;
+  toggleStampSound(false);
+  rulesDraft = null;
   lastReadback = null;
   teamNameDraft='';teamDraftContestId=null;lastTeamAdded=null;registrationStatus=null;answerDraft=null;answerRequest++;registrationRequest++;
   stateEpoch++;
@@ -333,15 +336,26 @@ function signedOut(message = '') {
 
 function notify(message, error = false) {
   const toast = $('#toast');
+  toastHandler?.abort();
+  toastHandler=new AbortController();
   toast.setAttribute('role', error ? 'alert' : 'status');
   toast.setAttribute('aria-live', error ? 'assertive' : 'polite');
   toast.textContent = message;
   toast.className = `toast${error ? ' error' : ''}`;
   toast.hidden = false;
+  const avoidFocus=()=>{
+    toast.classList.remove('above');
+    const focused=document.activeElement;
+    if (focused && focused!==document.body && focused.getBoundingClientRect().bottom>toast.getBoundingClientRect().top) {
+      toast.classList.add('above');
+    }
+  };
+  avoidFocus();
+  document.addEventListener('focusin',avoidFocus,{signal:toastHandler.signal});
   clearTimeout(toastTimer);
   toastTimer = setTimeout(() => {
     toast.classList.add('leaving');
-    toastTimer = setTimeout(() => { toast.hidden = true; }, 120);
+    toastTimer = setTimeout(() => { toast.hidden = true; toastHandler.abort(); }, 120);
   }, error ? 8000 : 4000);
 }
 
@@ -349,6 +363,8 @@ function connectivity(online) {
   connected = online;
   document.querySelectorAll('[data-connection]').forEach(el => {
     el.classList.toggle('offline', !online);
+    if(el.dataset.online===String(online))return;
+    el.dataset.online=String(online);
     el.innerHTML = `<span class="dot"></span>${online ? 'Connected' : 'Connection lost · retrying'}`;
   });
 }
@@ -419,26 +435,10 @@ function pageMeta(title, description) {
   $('meta[name="description"]').content = description;
 }
 
-function publicHeader(links) {
-  return `<header class="site-header">
-    <a class="site-brand" href="/" aria-label="Estimathon home">
-      <img class="estimathon-logo" src="/static/branding/estimathon.webp" alt="Estimathon">
-      <img class="apex-logo" src="/static/branding/apex-fund.webp" alt="Apex Fund">
-    </a>
-    <button type="button" class="btn btn-small" id="contest-menu" aria-controls="contest-links" aria-expanded="false">Menu</button>
-    <nav id="contest-links" aria-label="Contest">${links.map(([href, text]) => `<a href="${href}">${text}</a>`).join('')}</nav>
-  </header>`;
-}
-
-function siteFooter() {
-  return `<footer class="site-footer"><span>© ${new Date().getFullYear()} Apex Fund</span>
-    <a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`;
-}
-
 function renderLogin() {
   pageMeta('Staff sign-in', 'Sign in to grade Estimathon paper slips or try a practice interval.');
   app.innerHTML = `<div class="public-page">
-    ${publicHeader([['/register','Register a team'],['/team-results','Team results'],['/scoreboard','Scoreboard']])}
+    ${publicHeader()}
     <main id="main" tabindex="-1" class="login-layout">
       <div class="sign-in">
         <h1>Grading desk</h1>
@@ -454,13 +454,14 @@ function renderLogin() {
           <button class="btn btn-primary" type="submit">Open grading desk ${icon('arrow')}</button>
         </form>
         <p class="field-help">Use one browser tab per grading desk.</p>
+        <a class="practice-jump" href="#practice">Try a practice slip ↓</a>
       </div>
-      <section class="practice" aria-labelledby="practice-title">
+      <section id="practice" tabindex="-1" class="practice" aria-labelledby="practice-title">
         <div class="practice-paper">
           <div class="practice-heading">
       <h2 id="practice-title">Practice slip</h2><span>№ 09</span></div>
           <div class="practice-row"><span>Team <b>12</b></span><span>Question <b>07</b></span></div>
-          <p>How many minutes are in a week?</p>
+          <p class="practice-question">How many minutes are in a week?</p>
           <div class="practice-bounds">
             <div>
       <label for="practice-low">Minimum</label>
@@ -472,8 +473,8 @@ function renderLogin() {
           <div class="practice-axis" aria-hidden="true"><span></span><i></i></div>
           <div class="practice-result">
       <div>Answer <b>10,080</b></div><output for="practice-low practice-high" id="practice-verdict"></output></div>
+          <p class="practice-help">Edit either bound. Practice slips aren’t saved.</p>
         </div>
-        <p class="practice-help">Change the bounds to try grading. Nothing here is saved.</p>
       </section>
     </main>
     ${siteFooter()}
@@ -494,6 +495,9 @@ function gradeExample() {
   verdict.textContent = !valid ? 'Use integers from 1 to 999,999' : low > high ? 'Minimum exceeds maximum'
     : good ? `Good · ratio ${Math.floor(high / low)}` : 'Miss';
   axis.hidden = !valid || low > high;
+  for (const field of document.querySelectorAll('.practice-bounds input')) {
+    field.setAttribute('aria-invalid',String(!field.value || !field.validity.valid || low > high));
+  }
   if (axis.hidden) return;
   const span = Math.max(high, answer) * 1.1;
   axis.style.setProperty('--start', (100 * low / span) + '%');
@@ -541,7 +545,7 @@ function renderView() {
   if (!session || !state || !$('#main')) return;
   updateEntryShell();
   $('#menu-toggle').setAttribute('aria-expanded','false');
-  pageMeta(...sections[view]);
+  pageMeta(view==='board'?'Scoreboard preview':sections[view][0],sections[view][1]);
   document.querySelectorAll('[data-view]').forEach(el => {
     el.classList.toggle('active', el.dataset.view === view);
     if (el.dataset.view === view) el.setAttribute('aria-current','page'); else el.removeAttribute('aria-current');
@@ -563,6 +567,55 @@ function stats() {
     <div><dt>Good answers</dt><dd>${num(good)}</dd></div>
     <div><dt>Teams</dt><dd>${state.teams.length}</dd></div>
   </dl>`;
+}
+
+let stampAudio=null;
+
+async function toggleStampSound(enabled) {
+  try {
+    if (!enabled) {
+      const previous=stampAudio;
+      stampAudio=null;
+      await previous?.close();
+      return;
+    }
+    stampAudio=new AudioContext();
+    await stampAudio.resume();
+  } catch {
+    stampAudio=null;
+    const control=$('#stamp-sound');
+    if (control) control.checked=false;
+    notify('Save sound is unavailable on this device.',true);
+  }
+}
+
+function markSaved() {
+  $('#readback .readback')?.classList.add('just-saved');
+  const ctx=stampAudio;
+  if (ctx?.state!=='running') return;
+  // A short impact and the softer return of a rubber stamp on a pad.
+  const buffer=ctx.createBuffer(1,Math.round(ctx.sampleRate*.12),ctx.sampleRate);
+  const sample=buffer.getChannelData(0);
+  let pressure=0;
+  for (let i=0;i<sample.length;i++) {
+    const t=i/ctx.sampleRate;
+    pressure=.82*pressure+.18*(Math.random()*2-1);
+    sample[i]=pressure*(.68*Math.exp(-90*t)+(t > .043 ? .22*Math.exp(-100*(t-.043)) : 0));
+  }
+  const source=ctx.createBufferSource();
+  source.buffer=buffer;
+  source.connect(ctx.destination);
+  source.start();
+}
+
+function updateReadback() {
+  const target=$('#readback');
+  if (!target) return;
+  const next=readbackMarkup();
+  if (target.savedMarkup!==next) {
+    target.innerHTML=next;
+    target.savedMarkup=next;
+  }
 }
 
 function renderGrade() {
@@ -607,8 +660,10 @@ function renderGrade() {
           <p>Check the team${numbered?', slip number,':''} and question. Separate numbers with spaces. Commas and shorthand are allowed.</p>
           <p>Press Enter, then match the saved interval to the paper. ${numbered?'The highest slip number counts, even if you grade the slips out of order.':'The last slip entered counts for each question.'}</p>
         </details>
+        <label class="check-label save-sound"><input type="checkbox" id="stamp-sound" ${stampAudio?'checked':''}>Play a stamp sound after saving a slip</label>
       </aside>
     </div>`;
+  $('#stamp-sound').addEventListener('change',event=>toggleStampSound(event.target.checked));
   if(entryMode==='fields'){try{entryFieldDraft=currentEntryFields();}catch(error){entryMode='line';saveEntryPreferences();renderGrade();showEntryError(error.message);return;}}
   syncEntryInputs();
   $('#entry-form button[type=submit]').disabled = !ready || busy;
@@ -623,7 +678,7 @@ function readbackMarkup() {
   if (!lastReadback) return '';
   const {slip,standing} = lastReadback;
   return `<section class="readback${slip.good?'':' miss'}" >
-      <div class="readback-head"><span class="saved-label">Saved · Slip ${esc(slip.slip_number)}</span><span class="badge ${slip.good?'badge-green':'badge-red'}">${slip.good?'✓ Good interval':slip.invalid_reason?'× Counted as miss':'× Missed answer'}</span></div>
+      <div class="readback-head"><span class="saved-label">${icon("check")} Saved · Slip ${esc(slip.slip_number)}</span><span class="badge ${slip.good?'badge-green':'badge-red'}">${slip.good?'✓ Good interval':slip.invalid_reason?'× Counted as miss':'× Missed answer'}</span></div>
       <h3>${esc(slip.team_name)} <span class="muted">· Team ${esc(slip.team_id)}</span></h3>
       <div class="readback-interval">${esc(interval(slip))}</div>${slip.invalid_reason?`<p class="field-help">Reason: ${esc(slip.invalid_reason)}</p>`:''}<div class="readback-meta"><span>Question <strong>${esc(slip.question)}</strong></span><span>Ratio <strong>${esc(num(slip.ratio))}</strong></span><span>Slips used <strong>${esc(standing?.slips_used??'—')}/${state.settings.slip_limit}</strong></span><span>Score <strong>${esc(num(standing?.score))}</strong></span></div>
       <p class="field-help">${slip.counting===false?'Saved for the record. A later slip counts for this question.':'This slip is currently counting for this question.'}</p></section>`;
@@ -640,11 +695,22 @@ function miniBoard() {
   return state.standings.slice(0,5).map(s=>`<div class="mini-board-row"><span class="mini-rank">${esc(s.rank)}</span><span class="mini-name">${esc(s.team_name)}<small>${s.good_count}/${state.settings.question_count} good answers</small></span><span class="mini-score">${esc(num(s.score))}</span></div>`).join('');
 }
 
+// A number on its own is a team ID. Qualifiers match the labels printed on a slip.
+function matchesSlipSearch(query, item, fallbackText='') {
+  const text = query.trim().toLowerCase();
+  if (!text) return true;
+  const match = /^(team|slip|question|q)?\s*#?\s*(\d+)$/.exec(text);
+  if (!match) return fallbackText.toLowerCase().includes(text);
+  const field = match[1] === 'slip' ? item.slip_number ?? item.slip_no
+    : ['q','question'].includes(match[1]) ? item.question ?? item.question_no : item.team_id;
+  return Number(field) === Number(match[2]);
+}
+
 function renderLog() {
   $('#main').innerHTML = heading('Submission log','Review, correct, or remove a slip. Every change updates the standings.', isAdmin()?`<button class="btn" data-action="export">${icon('download')} Export workbook</button>`:'') + `<section class="panel">
       <div class="toolbar">
       <div class="search-box">
-      <label for="log-search" >Team, grader or question</label>
+      <label for="log-search" >Team, grader, slip or question</label>
       <input id="log-search" type="search" value="${esc(logSearch)}"></div><span class="table-count" id="log-count" role="status"></span></div>
       <div id="log-table"></div></section>
       <p class="field-help">${isAdmin()?'As the host, you can correct any entry.':'You can correct entries made in your current sign-in session.'} Superseded slips still count toward the submission limit. Removing a grade returns checked-in paper to clarification; direct entries free their slot.</p>`;
@@ -653,8 +719,8 @@ function renderLog() {
 
 function updateLogTable() {
   const focused = document.activeElement.closest('#log-table button[data-id]');
-  const query = logSearch.toLowerCase();
-  const slips = [...state.slips].sort((a,b)=>b.id-a.id).filter(s=>`${s.team_id} ${s.team_name} ${s.grader} Q${s.question} slip ${s.slip_number}`.toLowerCase().includes(query));
+  const query = logSearch.trim().toLowerCase();
+  const slips = [...state.slips].sort((a,b)=>b.id-a.id).filter(s=>matchesSlipSearch(query,s,`Team ${s.team_id} ${s.team_name} ${s.grader} Q${s.question} slip ${s.slip_number}`));
   $('#log-count').textContent = `${num(slips.length)} of ${num(state.slips.length)} submissions`;
   $('#log-table').innerHTML = slips.length ? `<div class="table-wrap"><table><caption class="offscreen">Submitted slips</caption><thead><tr><th>Team</th><th>Slip</th><th>Question</th><th>Interval</th><th>Result</th><th class="numeric">Ratio</th><th>Grader / Time</th><th>Actions</th></tr></thead><tbody>${slips.map(s=>`<tr${s.counting===false?' class="table-faded"':''}><td data-label="Team" class="table-team"><strong>${esc(s.team_name)}</strong><small>Team ${esc(s.team_id)}</small></td><td data-label="Slip" class="mono">${esc(s.slip_number)}</td><td data-label="Question">Q${esc(s.question)}</td><td data-label="Interval" class="table-interval">${esc(interval(s))}</td><td data-label="Result"><span class="badge ${s.good?'badge-green':'badge-red'}">${s.good?'Good':'Miss'}</span><small>${s.counting?'Counting':'Superseded'}</small></td><td data-label="Ratio" class="numeric mono">${esc(num(s.ratio))}</td><td data-label="Grader / Time">${esc(s.grader)}<small>${esc(time(s.created_at))}${s.version>1?' · Edited':''}</small></td><td data-label="Actions">${canEdit(s)?`<div class="table-actions"><button class="btn btn-ghost btn-icon" title="Edit slip" data-action="edit" data-id="${s.id}" aria-label="Edit ${esc(s.team_name)} slip ${s.slip_number}">${icon('edit')}</button><button class="btn btn-ghost btn-icon" title="Delete slip" data-action="delete" data-id="${s.id}" aria-label="Delete ${esc(s.team_name)} slip ${s.slip_number}">${icon('trash')}</button></div>`:'<span class="muted">Read only</span>'}</td></tr>`).join('')}</tbody></table></div>` : empty(query?'No matching slips.':'No slips yet.',query?'Try a different team name, grader, or question.':'Enter the first slip from the grading desk.');
   if (focused) {
@@ -757,7 +823,52 @@ function updateProjectorFooter(footer,html) {
   if(footer.innerHTML===html)return;
   const action=footer.contains(document.activeElement)?document.activeElement.dataset.action:null;
   footer.innerHTML=html;
+  const range=['#round-page-label','#round-question-label'].map(id=>$(id)?.textContent).filter(Boolean).join(', ');
+  boardText($('#board-range'),range);
+  $('#skip-scores').hidden=!footer.querySelector('button');
   if(action)(footer.querySelector(`[data-action="${action}"]`) || $('#main')).focus({preventScroll:true});
+}
+
+function boardText(node,text) {
+  if(node&&node.textContent!==text)node.textContent=text;
+}
+
+function boardTeamLink(team,kind) {
+  const id=esc(team.team_id),name=esc(team.team_name);
+  const numberClass=kind==='score'?'score-team-id':kind+'-team-number';
+  return `<a class="board-team-link" href="/team-results?team_id=${id}" target="_blank" rel="noopener"
+    aria-label="${id} ${name} results (opens in a new tab)">
+    <span class="${numberClass}">${id}</span> <span class="${kind}-team-name">${name}</span></a>`;
+}
+
+function scoreRegion(message) {
+  return `<button id="skip-scores" class="skip-link" type="button" ${isProjector?'hidden':''}>Skip to scoreboard controls</button>
+    <div id="board-content" role="region" aria-label="Team standings" tabindex="-1">
+      <div class="score-empty">${message}</div>
+    </div>`;
+}
+
+function bindScoreSkip() {
+  $('#skip-scores').addEventListener('click',()=>{
+    const target=isProjector?$('#projector-round-footer button'):$('#board-order');
+    target?.focus();
+  });
+}
+
+// Leave an unchanged grid intact so selection, scroll position and keyboard focus survive polling.
+const boardMarkup=new WeakMap();
+function showScoreRows(content,html) {
+  if(boardMarkup.get(content)===html)return;
+  const active=document.activeElement.closest?.('#board-content tr[data-team-id]');
+  const scrollTop=content.scrollTop;
+  content.innerHTML=html;
+  boardMarkup.set(content,html);
+  content.scrollTop=scrollTop;
+  if(isProjector)content.tabIndex=content.scrollHeight>content.clientHeight+1?0:-1;
+  if(active){
+    const link=content.querySelector(`tr[data-team-id="${active.dataset.teamId}"] a`);
+    (link||content).focus({preventScroll:true});
+  }
 }
 
 function scoreboardLegend() {
@@ -765,7 +876,7 @@ function scoreboardLegend() {
 }
 
 function scoreboardControls() {
-  return `<footer class="score-controls"><div class="score-order"><label for="board-order">Order</label><select id="board-order"><option value="team">Team number</option><option value="rank">Rank</option></select></div><div class="score-pagination"><button class="btn btn-icon" data-action="board-prev" aria-label="Previous team page" title="Previous team page (←)">‹</button><div><strong id="board-page-label">Page 1 / 1</strong><span id="board-team-range"></span></div><button class="btn btn-icon" data-action="board-next" aria-label="Next team page" title="Next team page (→)">›</button></div><div class="question-pagination" id="question-pagination" hidden><button class="btn btn-icon" data-action="question-prev" aria-label="Previous questions">‹</button><span id="board-question-label"></span><button class="btn btn-icon" data-action="question-next" aria-label="Next questions">›</button></div><div class="score-rotation"><button class="btn btn-small" data-action="board-rotate" aria-pressed="false">Pause pages</button><span id="board-cycle-label"></span></div></footer>`;
+  return `<footer class="score-controls"><div class="score-order"><label for="board-order">Order</label><select id="board-order"><option value="team">Team number</option><option value="rank">Rank</option></select></div><div class="score-pagination"><button class="btn btn-icon" data-action="board-prev" aria-label="Previous team page" title="Previous team page (←)">‹</button><div><strong id="board-page-label" role="status">Page 1 / 1</strong><span id="board-team-range"></span></div><button class="btn btn-icon" data-action="board-next" aria-label="Next team page" title="Next team page (→)">›</button></div><div class="question-pagination" id="question-pagination" hidden><button class="btn btn-icon" data-action="question-prev" aria-label="Previous questions">‹</button><span id="board-question-label" role="status"></span><button class="btn btn-icon" data-action="question-next" aria-label="Next questions">›</button></div><div class="score-rotation"><button class="btn btn-small" data-action="board-rotate" aria-pressed="false">Pause pages</button><span id="board-cycle-label"></span></div></footer>`;
 }
 
 function scoreboardLayout(board) {
@@ -799,7 +910,7 @@ function boardContent(board,layout) {
   const rows=orderedStandings(board).slice(boardPage*layout.rows,(boardPage+1)*layout.rows);
   const firstQuestion=boardQuestionPage*layout.questionCapacity+1;
   const questions=Array.from({length:Math.min(layout.questionCapacity,board.settings.question_count-firstQuestion+1)},(_,i)=>firstQuestion+i);
-  return `<div class="score-table-area"><table class="score-grid" style="--score-row:${layout.row}px;--score-head:${layout.head}px;--score-font:${layout.font}px;--team-id-width:${Math.max(28,String(Math.max(...board.standings.map(s=>s.team_id))).length*layout.font*.6+6)}px"><caption class="offscreen">Contest score grid. Teams are ordered by ${boardOrder==='team'?'team number':'rank'}. Numbers under questions are good-interval penalties, X is a miss, and a dash is unanswered.</caption><colgroup><col style="width:${layout.rank}px"><col style="width:${layout.team}px"><col style="width:${layout.score}px">${questions.map(()=>'<col>').join('')}<col style="width:${layout.left}px"></colgroup><thead><tr><th class="score-rank-heading" scope="col">Rank</th><th scope="col">Team</th><th class="score-total-heading" scope="col">Score</th>${questions.map(q=>`<th scope="col" data-question="${q}">Q${q}</th>`).join('')}<th class="score-left-heading" scope="col">Slips<br>left*</th></tr></thead><tbody>${rows.map(s=>`<tr data-team-id="${s.team_id}"><td class="score-rank"><span class="${s.rank===1?'first-rank':''}">${esc(s.rank)}</span></td><td class="score-team" title="Team ${esc(s.team_id)}: ${esc(s.team_name)}"><span class="score-team-id">${esc(s.team_id)}</span><strong class="score-team-name">${esc(s.team_name)}</strong></td><td class="score-total" title="Exact score: ${esc(s.score)}">${compactBoardNumber(s.score,{width:layout.score-12,font:layout.font*1.15})}</td>${questions.map(q=>{
+  return `<div class="score-table-area${layout.width<480?' stacked-names':''}"><table class="score-grid" style="--score-row:${layout.row}px;--score-head:${layout.head}px;--score-font:${layout.font}px;--team-id-width:${Math.max(28,String(Math.max(...board.standings.map(s=>s.team_id))).length*layout.font*.6+6)}px"><caption class="offscreen">Contest score grid. Teams are ordered by ${boardOrder==='team'?'team number':'rank'}. Numbers under questions are good-interval penalties, X is a miss, and a dash is unanswered.</caption><colgroup><col style="width:${layout.rank}px"><col style="width:${layout.team}px"><col style="width:${layout.score}px">${questions.map(()=>'<col>').join('')}<col style="width:${layout.left}px"></colgroup><thead><tr><th class="score-rank-heading" scope="col">Rank</th><th scope="col">Team</th><th class="score-total-heading" scope="col">Score</th>${questions.map(q=>`<th scope="col" data-question="${q}">Q${q}</th>`).join('')}<th class="score-left-heading" scope="col">Slips<br>left*</th></tr></thead><tbody>${rows.map(s=>`<tr data-team-id="${s.team_id}"><td class="score-rank"><span class="${s.rank===1?'first-rank':''}">${esc(s.rank)}</span></td><td class="score-team" title="Team ${esc(s.team_id)}: ${esc(s.team_name)}">${boardTeamLink(s,'score')}</td><td class="score-total" title="Exact score: ${esc(s.score)}">${compactBoardNumber(s.score,{width:layout.score-12,font:layout.font*1.15})}</td>${questions.map(q=>{
     const cell=s.question_results?.find(r=>r.question===q);
     const kind=cell?.status==='good'?'good':cell?.status==='miss'?'miss':cell?.status==='blank'?'blank':'unknown';
     return `<td data-question="${q}" class="score-question score-${kind}" title="${kind==='good'?`Q${q}: good interval, exact penalty ${esc(cell.ratio)}`:kind==='miss'?`Q${q}: missed answer`:kind==='blank'?`Q${q}: no graded slip`:`Q${q}: detail unavailable`}">${kind==='good'?compactBoardNumber(cell.ratio,{width:(layout.width-layout.rank-layout.team-layout.score-layout.left)/questions.length-12,font:layout.font,group:false}):kind==='miss'?'X':kind==='blank'?'—':'?'}</td>`;
@@ -815,7 +926,7 @@ function boardStatus() {
     if(status.textContent!==message)status.textContent=message;
   }
   const sync=$('#projector-sync');
-  if(sync)sync.textContent=boardLastConnected?`${boardOnline?'Updated':'Last update'} ${time(boardLastConnected)}`:'Connecting to the host…';
+  boardText(sync,boardLastConnected?`${boardOnline?'Updated':'Last update'} ${time(boardLastConnected)}`:boardOnline?'Connecting to the host…':'');
   updateBoardControls();
   updatePresentationClock();
 }
@@ -841,20 +952,30 @@ function phaseText(phase) {
 }
 
 function updatePresentationClock() {
-  if(!projectorFrame)return;
+  const connectionNote=$('#presentation-connection');
+  if(!projectorFrame){
+    if(!presentationOnline){
+      boardText(connectionNote,'Clock unavailable. Retrying automatically.');
+      boardText($('#presentation-phase'),'Offline');
+      boardText($('#projector-phase'),'Waiting for clock');
+    }
+    return;
+  }
   const {seconds,phase}=presentationTime();
   for(const selector of ['#projector-clock','#presentation-clock']){
     const target=$(selector);
-    if(target){target.textContent=clockText(seconds);target.setAttribute('datetime',`PT${seconds}S`);}
+    if(target&&target.textContent!==clockText(seconds)){
+      target.textContent=clockText(seconds);
+      target.setAttribute('datetime',`PT${seconds}S`);
+    }
   }
   for(const selector of ['#projector-phase','#presentation-phase']){
     const target=$(selector);
-    if(target){target.textContent=phaseText(phase);target.dataset.phase=phase;}
+    if(target&&target.dataset.phase!==phase){target.textContent=phaseText(phase);target.dataset.phase=phase;}
   }
   const clock=$('#projector-clock');
   if(clock)clock.classList.toggle('clock-urgent',phase==='running'&&seconds<=60);
-  const connectionNote=$('#presentation-connection');
-  if(connectionNote)connectionNote.textContent=presentationOnline?'Clock synced':'Connection lost · clock held until reconnected';
+  boardText(connectionNote,presentationOnline?'Clock synced':'Connection lost. The clock will update when reconnected.');
   // Deadline expiry is display-only. The organizer can still grade the final papers.
   if($('#presentation-controls'))updatePresentationButtons(phase);
 }
@@ -871,7 +992,7 @@ function acceptPresentation(frame) {
 function presentationControls() {
   if(!isAdmin())return '';
   const openProjector=view==='board'?'':'<a class="btn btn-small" href="/scoreboard" target="_blank" rel="noopener">Open projector</a>';
-  return `<section id="presentation-controls" class="panel presentation-panel"><div class="panel-head"><h2>Round clock</h2>${openProjector}</div><div class="panel-body"><div class="presentation-summary"><div><span id="presentation-phase">Connecting…</span><time id="presentation-clock"></time></div><p id="presentation-connection" class="field-help">Loading the shared clock…</p></div><div class="presentation-actions"><button class="btn btn-primary" data-action="presentation" data-presentation="start" disabled>Start contest</button><button class="btn" data-action="presentation" data-presentation="pause" hidden>Pause clock</button><button class="btn btn-primary" data-action="presentation" data-presentation="resume" hidden>Resume clock</button><button class="btn" data-action="presentation" data-presentation="end" hidden>End round</button><button class="btn" data-action="presentation" data-presentation="reveal" disabled>Show final rankings</button><button class="btn" data-action="presentation" data-presentation="round" hidden>Back to question grid</button></div><form id="presentation-duration-form" class="presentation-duration"><div><label for="round-duration">Round length (minutes)</label><input id="round-duration" type="number" min="1" max="240" step="1" value="30" required></div><button class="btn btn-small" type="submit" disabled>Set clock</button><p class="field-help">Setting the clock does not start it.</p></form><p id="presentation-pending" class="presentation-warning" hidden></p><p class="field-help">Final rankings end the round and unfreeze scores. Grading stays open.</p></div></section>`;
+  return `<section id="presentation-controls" class="panel presentation-panel"><div class="panel-head"><h2>Round clock</h2>${openProjector}</div><div class="panel-body"><div class="presentation-summary"><div><span id="presentation-phase">Connecting…</span><time id="presentation-clock"></time></div><p id="presentation-connection" role="status" class="field-help">Loading the shared clock…</p></div><div class="presentation-actions"><button class="btn btn-primary" data-action="presentation" data-presentation="start" disabled>Start contest</button><button class="btn" data-action="presentation" data-presentation="pause" hidden>Pause clock</button><button class="btn btn-primary" data-action="presentation" data-presentation="resume" hidden>Resume clock</button><button class="btn" data-action="presentation" data-presentation="end" hidden>End round</button><button class="btn" data-action="presentation" data-presentation="reveal" disabled>Show final rankings</button><button class="btn" data-action="presentation" data-presentation="round" hidden>Back to question grid</button></div><form id="presentation-duration-form" class="presentation-duration"><div><label for="round-duration">Round length (minutes)</label><input id="round-duration" type="number" min="1" max="240" step="1" value="30" required disabled></div><button class="btn btn-small" type="submit" disabled>Set clock</button><p class="field-help">Setting the clock does not start it.</p></form><p id="presentation-pending" class="presentation-warning" hidden></p><p class="field-help">Final rankings end the round and unfreeze scores. Grading stays open.</p></div></section>`;
 }
 
 function updatePresentationButtons(phase=presentationTime().phase) {
@@ -940,6 +1061,7 @@ function roundBoardLayout(teams) {
   const rank=Math.max(compact?36:font*2.4,projectorNumberWidth(String(teams.length),font)+8);
   const team=compact?Math.min(132,Math.floor(panel*.32)):Math.min(font*11,Math.max(font*7,panel*.21));
   const graded=compact?52:font*4.2;
+  const stacked=team<font*9||teams.some(t=>String(t.team_id).length>4&&team<font*11);
   const head=Math.ceil(font*2.2),usable=Math.max(1,height-head-2);
   // Leave ordinary ten-digit totals and two-digit penalties on a single line.
   const minimumQuestion=Math.max(projectorNumberWidth('Q'+lastBoard.settings.question_count,Math.max(12,font*.75))+3,font*1.55,...Array.from({length:10},(_,digit)=>projectorNumberWidth(String(digit).repeat(2),font)+8));
@@ -950,10 +1072,10 @@ function roundBoardLayout(teams) {
   const questionWidth=(panel-team-total-rank-graded)/questionCapacity;
   const entries=teams.map(team=>{
     const score=exactProjectorNumber(team.score,total-14,font);
-    return {team,score:score.html,minimum:Math.max(font*1.45+1,score.lines*font*1.18+6)};
+    return {team,score:score.html,minimum:Math.max(stacked?font*2.5+4:font*1.45+1,score.lines*font*1.18+6)};
   });
   const pagination=projectorRowPages(entries,columns,usable,font);
-  return {width,height,font,gap,columns,panel,team,total,rank,graded,questionWidth,questionCapacity,head,pagination,
+  return {width,height,font,gap,columns,panel,team,total,rank,graded,stacked,questionWidth,questionCapacity,head,pagination,
     questionPages:Math.max(1,Math.ceil(lastBoard.settings.question_count/questionCapacity)),pages:pagination.length};
 }
 
@@ -962,7 +1084,7 @@ function paintRoundBoard() {
   if(!content||!lastBoard)return;
   const teams=[...lastBoard.standings].sort((a,b)=>a.rank-b.rank||a.team_id-b.team_id);
   footer.hidden=false;
-  if(!teams.length){roundPage=roundQuestionPage=0;roundLayout=null;content.innerHTML='<div class="score-empty"><strong>Waiting for teams</strong><p>The question grid will appear when the roster is loaded.</p></div>';updateProjectorFooter(footer,roundLegend());return;}
+  if(!teams.length){roundPage=roundQuestionPage=0;roundLayout=null;showScoreRows(content,'<div class="score-empty"><strong>Waiting for teams</strong><p>Question results will appear once the roster is ready.</p></div>');updateProjectorFooter(footer,roundLegend());return;}
   const layout=roundBoardLayout(teams);
   roundLayout=layout;
   roundPage=Math.min(roundPage,layout.pages-1);roundQuestionPage=Math.min(roundQuestionPage,layout.questionPages-1);
@@ -970,14 +1092,14 @@ function paintRoundBoard() {
   const questions=Array.from({length:Math.min(layout.questionCapacity,lastBoard.settings.question_count-firstQuestion+1)},(_,index)=>firstQuestion+index);
   const page=layout.pagination[roundPage];
   const teamIdWidth=Math.max(layout.font*1.6, String(Math.max(...teams.map(t=>t.team_id))).length*layout.font*.56+6);
-  content.innerHTML=`<div class="round-columns" style="--team-id-width:${teamIdWidth}px;--round-columns:${layout.columns};--round-gap:${layout.gap}px;--round-header:${layout.head}px;--round-font:${layout.font}px">${page.groups.map(rows=>{
-    return `<section class="round-list" aria-label="Ranked teams"><table class="round-table"><caption class="offscreen">Latest graded results, in rank order with first place first. Read down each column, then across. Numbers are correct interval penalties, X is a miss, and a dash means no graded result. Totals show every digit.</caption><colgroup><col style="width:${layout.rank}px"><col style="width:${layout.team}px">${questions.map(()=>`<col style="width:${layout.questionWidth}px">`).join('')}<col style="width:${layout.total}px"><col style="width:${layout.graded}px"></colgroup><thead><tr><th scope="col" class="round-rank-heading">Rank</th><th scope="col">Team # / Name</th>${questions.map(q=>`<th scope="col">Q${q}</th>`).join('')}<th scope="col" class="round-total-heading">Total</th><th scope="col">Slips graded</th></tr></thead><tbody>${rows.map(({team,score,height})=>`<tr data-team-id="${team.team_id}" style="--projector-row:${height}px"><td class="round-rank"><span class="${team.rank===1?'first-rank':''}">${esc(team.rank)}</span></td><th scope="row" class="round-team" title="Team ${esc(team.team_id)}: ${esc(team.team_name)}"><span class="round-team-number">${esc(team.team_id)}</span><span class="round-team-name">${esc(team.team_name)}</span></th>${questions.map(question=>{
+  showScoreRows(content,`<div class="round-columns${layout.stacked?' stacked-names':''}" style="--team-id-width:${teamIdWidth}px;--round-columns:${layout.columns};--round-gap:${layout.gap}px;--round-header:${layout.head}px;--round-font:${layout.font}px">${page.groups.map(rows=>{
+    return `<section class="round-list" aria-label="Ranked teams"><table class="round-table"><caption class="offscreen">Latest graded results, in rank order with first place first. Read down each column, then across. Numbers are correct interval penalties, X is a miss, and a dash means no graded result. Totals show every digit.</caption><colgroup><col style="width:${layout.rank}px"><col style="width:${layout.team}px">${questions.map(()=>`<col style="width:${layout.questionWidth}px">`).join('')}<col style="width:${layout.total}px"><col style="width:${layout.graded}px"></colgroup><thead><tr><th scope="col" class="round-rank-heading">Rank</th><th scope="col">Team # / Name</th>${questions.map(q=>`<th scope="col">Q${q}</th>`).join('')}<th scope="col" class="round-total-heading">Total</th><th scope="col">Slips graded</th></tr></thead><tbody>${rows.map(({team,score,height})=>`<tr data-team-id="${team.team_id}" class="${height>96?'tall-score':''}" style="--projector-row:${height}px"><td class="round-rank"><span class="${team.rank===1?'first-rank':''}">${esc(team.rank)}</span></td><th scope="row" class="round-team" title="Team ${esc(team.team_id)}: ${esc(team.team_name)}">${boardTeamLink(team,'round')}</th>${questions.map(question=>{
       const cell=team.question_results?.find(item=>item.question===question);
       const kind=cell?.status==='good'?'good':cell?.status==='miss'?'miss':'blank';
       const label=kind==='good'?`Q${question}: good interval, penalty ${cell.ratio}`:kind==='miss'?`Q${question}: missed answer`:`Q${question}: no graded result yet`;
       return `<td data-question="${question}" class="round-question round-${kind}" aria-label="${esc(label)}" title="${esc(label)}">${kind==='good'?compactBoardNumber(cell.ratio,{width:layout.questionWidth-6,font:layout.font,group:false}):kind==='miss'?'X':'—'}</td>`;
     }).join('')}<td class="round-total" title="Exact total: ${esc(team.score)}">${score}</td><td class="round-graded" title="${team.slips_used} slips graded out of the ${lastBoard.settings.slip_limit}-slip allowance">${team.slips_used}/${lastBoard.settings.slip_limit}</td></tr>`).join('')}</tbody></table></section>`;
-  }).join('')}</div>`;
+  }).join('')}</div>`);
   updateProjectorFooter(footer,`${roundLegend()}${layout.pages>1||layout.questionPages>1?projectorPageControls(page,roundPage,layout.pages,{questionPages:layout.questionPages,firstQuestion,lastQuestion:questions.at(-1)}):''}`);
   requestAnimationFrame(()=>{
     if(isProjector&&projectorFrame?.display.mode!=='final'&&
@@ -990,6 +1112,8 @@ function roundLegend() {
 }
 
 function turnRoundPage(direction,questions=false) {
+  const content=$('#board-content');
+  if(content)content.scrollTop=0;
   if(projectorFrame?.display.mode==='final'){
     if(rankLayout&&!questions){rankPage=(rankPage+direction+rankLayout.pages)%rankLayout.pages;paintRankBoard();}
     return;
@@ -1004,10 +1128,12 @@ function updateBoardControls() {
   if(!lastBoard||!boardLastLayout)return;
   const layout=boardLastLayout;
   const label=$('#board-page-label');
-  if(label)label.textContent=`Page ${boardPage+1} / ${layout.pages}`;
+  const skip=$('#skip-scores');
+  if(skip)skip.hidden=!lastBoard.standings.length;
+  boardText(label,`Page ${boardPage+1} / ${layout.pages}`);
   const rows=orderedStandings(lastBoard).slice(boardPage*layout.rows,(boardPage+1)*layout.rows);
   const range=$('#board-team-range');
-  if(range)range.textContent=rows.length?(boardOrder==='team'?`Teams ${rows[0].team_id}–${rows[rows.length-1].team_id}`:`Positions ${boardPage*layout.rows+1}–${boardPage*layout.rows+rows.length}`):'No teams yet';
+  boardText(range,rows.length?(boardOrder==='team'?`Teams ${rows[0].team_id}–${rows[rows.length-1].team_id}`:`Positions ${boardPage*layout.rows+1}–${boardPage*layout.rows+rows.length}`):'No teams yet');
   for(const action of ['board-prev','board-next']){const button=$(`[data-action="${action}"]`);if(button)button.disabled=layout.pages<=1;}
   const pages=$('.score-pagination');
   if(pages)pages.hidden=layout.pages<=1;
@@ -1015,11 +1141,11 @@ function updateBoardControls() {
   if(rotationControls)rotationControls.hidden=!lastBoard.standings.length||layout.pages*layout.questionPages<=1;
   const questions=$('#question-pagination');
   if(questions)questions.hidden=!lastBoard.standings.length||layout.questionPages<=1;
-  if($('#board-question-label'))$('#board-question-label').textContent=`Q${boardQuestionPage*layout.questionCapacity+1}–${Math.min(lastBoard.settings.question_count,(boardQuestionPage+1)*layout.questionCapacity)} of ${lastBoard.settings.question_count}`;
+  boardText($('#board-question-label'),`Q${boardQuestionPage*layout.questionCapacity+1}–${Math.min(lastBoard.settings.question_count,(boardQuestionPage+1)*layout.questionCapacity)} of ${lastBoard.settings.question_count}`);
   const rotation=$('[data-action="board-rotate"]');
-  if(rotation){rotation.textContent=boardRotating?'Pause pages':'Rotate pages';rotation.setAttribute('aria-pressed',String(boardRotating));rotation.disabled=layout.pages*layout.questionPages<=1;}
+  if(rotation){boardText(rotation,boardRotating?'Pause pages':'Rotate pages');rotation.setAttribute('aria-pressed',String(boardRotating));rotation.disabled=layout.pages*layout.questionPages<=1;}
   const cycle=$('#board-cycle-label');
-  if(cycle)cycle.textContent=layout.pages*layout.questionPages<=1?'All teams shown':!boardOnline?'Rotation held offline':!boardRotating?'Rotation paused':`Next in ${Math.max(1,Math.ceil((boardNextPageAt-Date.now())/1000))}s`;
+  boardText(cycle,layout.pages*layout.questionPages<=1?'All teams shown':!boardOnline?'Rotation held offline':!boardRotating?'Rotation paused':`Next in ${Math.max(1,Math.ceil((boardNextPageAt-Date.now())/1000))}s`);
   if($('#board-order'))$('#board-order').value=boardOrder;
 }
 
@@ -1027,7 +1153,7 @@ function paintRankBoard() {
   const content=$('#board-content'),footer=$('#projector-round-footer');
   if(!lastBoard||!content)return;
   const teams=[...lastBoard.standings].sort((a,b)=>a.rank-b.rank||a.team_id-b.team_id);
-  if(!teams.length){rankPage=0;rankLayout=null;content.innerHTML='<div class="score-empty"><strong>Waiting for teams</strong><p>Standings will appear when the host loads the roster.</p></div>';footer.hidden=true;updateProjectorFooter(footer,'');return;}
+  if(!teams.length){rankPage=0;rankLayout=null;showScoreRows(content,'<div class="score-empty"><strong>Waiting for teams</strong><p>Standings will appear when the host loads the roster.</p></div>');footer.hidden=true;updateProjectorFooter(footer,'');return;}
   const width=content.clientWidth,height=content.clientHeight;
   const gap=width>=2400?32:width>=1000?16:8;
   const minimumColumn=width>=2400?640:width>=1500?420:width>=900?350:260;
@@ -1037,18 +1163,20 @@ function paintRankBoard() {
   const scoreFont=font*1.05,headerHeight=Math.ceil(font*1.7),usable=Math.max(1,height-headerHeight-2);
   const rankWidth=Math.max(30,font*2.6),padding=width>=2400?32:20;
   const minimumScore=Math.max(font*7.8,projectorNumberWidth('9,999,999,999',scoreFont)+padding+2);
-  const scoreWidth=projectorTotalWidth(teams,Math.min(minimumScore,columnWidth*.4),Math.max(minimumScore,columnWidth-rankWidth-font*5),scoreFont,usable,padding);
+  const maximumScore=columnWidth-rankWidth-font*5.5;
+  const scoreWidth=projectorTotalWidth(teams,Math.min(minimumScore,columnWidth*.4,maximumScore),maximumScore,scoreFont,usable,padding);
   const numberWidth=Math.max(24,String(Math.max(...teams.map(t=>t.team_id))).length*font*.56+8);
+  const stacked=columnWidth-rankWidth-scoreWidth<numberWidth+font*6;
   const entries=teams.map(team=>{
     const score=exactProjectorNumber(team.score,scoreWidth-padding,scoreFont);
-    return {team,score:score.html,minimum:Math.max(font*1.45+1,score.lines*scoreFont*1.18+6)};
+    return {team,score:score.html,minimum:Math.max(stacked?font*2.5+4:font*1.45+1,score.lines*scoreFont*1.18+6)};
   });
   const pagination=projectorRowPages(entries,columns,usable,font);
   rankLayout={pages:pagination.length};rankPage=Math.min(rankPage,pagination.length-1);
   const page=pagination[rankPage];
-  content.innerHTML=`<div class="rank-columns" style="--rank-columns:${columns};--rank-gap:${gap}px;--rank-header:${headerHeight}px;--rank-font:${font}px;--rank-id-width:${numberWidth}px">${page.groups.map(rows=>{
-    return `<section class="rank-list" aria-label="Ranked teams"><table class="rank-table"><colgroup><col style="width:${rankWidth}px"><col><col style="width:${scoreWidth}px"></colgroup><thead><tr><th scope="col">Rank</th><th scope="col">Team # / Name</th><th scope="col">Total</th></tr></thead><tbody>${rows.map(({team,score,height})=>`<tr data-team-id="${team.team_id}" style="--projector-row:${height}px"><td class="rank-position"><span class="${team.rank===1?'first-rank':''}">${esc(team.rank)}</span></td><td class="rank-team" title="Team ${esc(team.team_id)}: ${esc(team.team_name)}"><span class="rank-team-number">${esc(team.team_id)}</span><strong class="rank-team-name">${esc(team.team_name)}</strong></td><td class="rank-score" title="Exact total: ${esc(team.score)}">${score}</td></tr>`).join('')}</tbody></table></section>`;
-  }).join('')}</div>`;
+  showScoreRows(content,`<div class="rank-columns${stacked?' stacked-names':''}" style="--rank-columns:${columns};--rank-gap:${gap}px;--rank-header:${headerHeight}px;--rank-font:${font}px;--rank-id-width:${numberWidth}px">${page.groups.map(rows=>{
+    return `<section class="rank-list" aria-label="Ranked teams"><table class="rank-table"><colgroup><col style="width:${rankWidth}px"><col><col style="width:${scoreWidth}px"></colgroup><thead><tr><th scope="col">Rank</th><th scope="col">Team # / Name</th><th scope="col">Total</th></tr></thead><tbody>${rows.map(({team,score,height})=>`<tr data-team-id="${team.team_id}" class="${height>96?'tall-score':''}" style="--projector-row:${height}px"><td class="rank-position"><span class="${team.rank===1?'first-rank':''}">${esc(team.rank)}</span></td><td class="rank-team" title="Team ${esc(team.team_id)}: ${esc(team.team_name)}">${boardTeamLink(team,'rank')}</td><td class="rank-score" title="Exact total: ${esc(team.score)}">${score}</td></tr>`).join('')}</tbody></table></section>`;
+  }).join('')}</div>`);
   footer.hidden=pagination.length===1;
   updateProjectorFooter(footer,pagination.length>1?projectorPageControls(page,rankPage,pagination.length):'');
   requestAnimationFrame(()=>{
@@ -1072,7 +1200,7 @@ function paintBoard() {
   boardQuestionPage=Math.min(boardQuestionPage,layout.questionPages-1);
   boardLastLayout=layout;
   const content=$('#board-content');
-  content.innerHTML=boardContent(lastBoard,layout);
+  showScoreRows(content,boardContent(lastBoard,layout));
   updateBoardControls();
   // Question navigation may add a footer line on small screens; measure after it settles.
   requestAnimationFrame(()=>{
@@ -1099,10 +1227,11 @@ async function renderBoardView() {
         <span id="projector-status" role="status" class="projector-status">Connecting…</span><span id="projector-sync"></span>
       </div>
       ${scoreboardLegend()}
-      <div id="board-content"><div class="score-empty">Connecting to the host…</div></div>
+      ${scoreRegion('Connecting to the host…')}
       ${scoreboardControls()}
       <p class="score-footnote">*Only graded slips reduce the number left. Tied teams share a rank. ≈ marks shortened numbers.</p>
     </section>`;
+  bindScoreSkip();
   if(isAdmin())$('.page-heading',$('#main')).insertAdjacentHTML('afterend',presentationControls());
   if(lastBoard){paintBoard();boardStatus();}
   await Promise.all([refreshBoard(),refreshPresentation()]);
@@ -1126,7 +1255,7 @@ function renderProjector() {
           <summary>Menu</summary>
           <nav aria-label="Scoreboard">
             <a href="/team-results">Team results</a>
-            <a href="/register">Register a team</a>
+            <a id="projector-signup-link" href="/register" hidden>Register a team</a>
             <a href="/privacy">Privacy</a>
             <a href="/terms">Terms</a>
             <small>© ${new Date().getFullYear()} Apex Fund</small>
@@ -1134,9 +1263,11 @@ function renderProjector() {
         </details>
       </div>
     </header>
-    <div id="board-content"><div class="score-empty">Connecting to the grading server…</div></div>
+    <div id="board-range" role="status" class="offscreen"></div>
+    ${scoreRegion('Connecting to the grading server…')}
     <footer id="projector-round-footer" class="round-footer"></footer>
   </main>`;
+  bindScoreSkip();
   const fullscreen=$('.projector-fullscreen');
   fullscreen.hidden=!document.fullscreenEnabled;
   document.addEventListener('fullscreenchange',()=>{
@@ -1155,8 +1286,7 @@ function renderProjector() {
   signup.className='projector-registration';
   signup.hidden=true;
   signup.setAttribute('aria-label','Team registration');
-  const link=location.origin+'/register';
-  signup.innerHTML=`<a id="projector-registration-link" href="${esc(link)}" target="_blank" rel="noopener"><img id="projector-registration-qr" width="160" height="160" alt="Scan to open team sign-up"><span><strong>Team sign-up</strong><span>Scan to register your team</span><small>One person per team</small></span></a>`;
+  signup.innerHTML=`<a id="projector-registration-link" target="_blank" rel="noopener"><img id="projector-registration-qr" width="160" height="160" alt="Scan to open team sign-up"><span><strong>Team sign-up</strong><span>Scan to register your team</span><small>One person per team</small></span></a>`;
   $('.projector-title').after(signup);
   const toggle=document.createElement('button');
   toggle.id='projector-registration-toggle';
@@ -1172,6 +1302,7 @@ function renderProjector() {
     updateProjectorRegistration();
   });
   signup.after(toggle);
+  toggle.insertAdjacentHTML('afterend','<p id="projector-local-signup" hidden>Sign-up is available <a href="/register" target="_blank" rel="noopener">on this computer</a> only.</p>');
   const qr=$('#projector-registration-qr');
   let failed=false;
   qr.addEventListener('load',()=>{
@@ -1199,18 +1330,27 @@ function showProjectorRegistration(visible) {
 function updateProjectorRegistration() {
   const toggle=$('#projector-registration-toggle'),qr=$('#projector-registration-qr');
   if(!toggle||!qr)return;
-  toggle.textContent=projectorRegistrationRequested?'Hide QR':'Add teams';
-  toggle.disabled=!projectorRegistrationRequested&&!projectorRegistrationAvailable;
-  if(toggle.hidden!==toggle.disabled){
-    toggle.hidden=toggle.disabled;
-    paintBoard();
-  }
-  toggle.title=projectorRegistrationRequested?'Hide the team sign-up QR':projectorRegistrationAvailable?'Show the team sign-up QR':'Team sign-up is currently unavailable';
+  const url=registrationURL();
+  const local=$('#projector-local-signup');
+  const localWasHidden=local.hidden,wasHidden=toggle.hidden;
+  local.hidden=!projectorRegistrationAvailable||Boolean(url);
+  $('#projector-signup-link').hidden=!projectorRegistrationAvailable;
+  if(!url)projectorRegistrationRequested=false;
+  boardText(toggle,projectorRegistrationRequested?'Hide QR':'Add teams');
+  toggle.disabled=!url||(!projectorRegistrationRequested&&!projectorRegistrationAvailable);
+  toggle.hidden=toggle.disabled;
+  toggle.title=projectorRegistrationRequested?'Hide the team sign-up QR':'Show the team sign-up QR';
   const requested=projectorRegistrationRequested&&projectorRegistrationAvailable;
-  if(requested&&!qr.getAttribute('src')){
-    qr.src='/api/qr?url='+encodeURIComponent(location.origin+'/register');
+  if(requested){
+    const source='/api/qr?url='+encodeURIComponent(url);
+    if(qr.getAttribute('src')!==source){
+      showProjectorRegistration(false);
+      $('#projector-registration-link').href=url;
+      qr.src=source;
+    }
   }
   showProjectorRegistration(requested&&qr.complete&&qr.naturalWidth>0);
+  if(wasHidden!==toggle.hidden||localWasHidden!==local.hidden)paintBoard();
 }
 
 async function refreshProjectorRegistration() {
@@ -1241,9 +1381,9 @@ async function refreshBoard() {
     boardLastConnected=new Date().toISOString();
     if(reconnecting)boardNextPageAt=Date.now()+12000;
     if(isProjector){
-      $('#projector-title').textContent=board.settings.contest_name||'Estimathon';
+      boardText($('#projector-title'),board.settings.contest_name||'Estimathon');
       const mode=payload.display.mode==='final'?'Final rankings':'Rank order';
-      $('#projector-subtitle').textContent=`${mode} · ${board.standings.length} ${board.standings.length===1?'team':'teams'}`;
+      boardText($('#projector-subtitle'),`${mode} · ${board.standings.length} ${board.standings.length===1?'team':'teams'}`);
     }
     paintBoard();
     boardStatus();
@@ -1262,7 +1402,7 @@ async function renderAudit() {
     `<section class="panel"><div class="toolbar">
       <div class="search-box"><label for="audit-search">Team name or number</label>
         <input id="audit-search" type="search" value="${esc(auditSearch)}"></div>
-      <div class="audit-legend"><span class="badge badge-green">Good</span><span class="badge badge-red">Miss</span><span>· No slip</span></div>
+      <div id="audit-count" class="table-count" role="status"></div>
     </div><div id="audit-content"><p class="empty">Checking counted submissions…</p></div></section>`;
   await updateAudit();
 }
@@ -1270,25 +1410,41 @@ async function renderAudit() {
 async function updateAudit() {
   const request=++auditRequest;
   const token=session?.token;
-  const search=auditSearch;
   try {
     const data = await api('/api/audit');
-    if (!$('#audit-content')||view!=='audit'||request!==auditRequest||token!==session?.token||search!==auditSearch) return;
-    const teams = data.teams.filter(t=>`${t.id} ${t.name}`.toLowerCase().includes(auditSearch.toLowerCase()));
-    $('#audit-content').innerHTML = teams.length ? teams.map(team => `
-      <section class="audit-team">
-        <h2>${esc(team.name)} <small>Team ${team.id}</small></h2>
-        <ul>${team.cells.map((cell,i) => `<li>
-          <b>Q${esc(data.questions[i])}</b>
-          ${cell.slip_id == null ? '<span class="audit-none"><span aria-hidden="true">·</span><span class="offscreen">No slip</span></span>' :
-            `<span class="audit-cell${cell.good?'':' miss'}">
-              <strong>${cell.good?'✓ Good':'× Miss'} · #${esc(cell.slip_number)}</strong>
-              <span class="mono">${esc(interval(cell))}</span><small>Ratio ${esc(num(cell.ratio))}</small>
-            </span>`}
-        </li>`).join('')}</ul>
-      </section>`).join('') : empty('No teams to show.',auditSearch?'Try a different team name or number.':'Register a team to start the audit.');
+    if (!$('#audit-content')||view!=='audit'||request!==auditRequest||token!==session?.token) return;
+    const renderMatches=()=>{
+      const search=auditSearch;
+      const teams=data.teams.filter(team=>matchesSlipSearch(search,{team_id:team.id},`Team ${team.id} ${team.name}`));
+      $('#audit-count').textContent=`${teams.length} of ${data.teams.length} teams`;
+      $('#audit-content').innerHTML = teams.length ? teams.map(team => {
+        const unanswered=[], answers=[];
+        team.cells.forEach((cell,i)=>{
+          const q=esc(data.questions[i]);
+          if (cell.slip_id==null) {
+            unanswered.push(`<span class="audit-none">Q${q}</span>`);
+            return;
+          }
+          answers.push(`<li class="audit-cell${cell.good?'':' miss'}">
+            <b>Q${q}</b><strong>${cell.good?'Good':'Miss'}</strong>
+            <span class="mono">${esc(interval(cell))}</span>
+            <span>Slip ${esc(cell.slip_number)}</span><span>Ratio ${esc(num(cell.ratio))}</span>
+          </li>`);
+        });
+        return `<section class="audit-team">
+          <h2>${esc(team.name)} <small>Team ${team.id} · ${answers.length} / ${team.cells.length} answered</small></h2>
+          <div>${answers.length?`<ul>${answers.join('')}</ul>`:''}
+          ${unanswered.length?`<p class="unanswered"><strong>No slip</strong> ${unanswered.join(' ')}</p>`:''}</div>
+        </section>`;
+      }).join('') : empty('No teams to show.',search?'Try a different team name or number.':'Register a team to start the audit.');
+    };
+    $('#audit-search').oninput = event => { auditSearch=event.target.value; renderMatches(); };
+    renderMatches();
   } catch (error) {
-    if (request === auditRequest && $('#audit-content')) $('#audit-content').innerHTML = `<div class="error-box" role="alert">${esc(error.message)}</div>`;
+    if (request === auditRequest && $('#audit-content')) {
+      $('#audit-search').oninput=null;
+      $('#audit-content').innerHTML = `<div class="error-box" role="alert">${esc(error.message)}</div><button type="button" class="btn" data-action="retry-audit">Retry audit</button>`;
+    }
   }
 }
 
@@ -1302,7 +1458,7 @@ function updateSetupTeams() {
   if(!form||!state||!isAdmin())return;
   const count=state.teams.length;
   $('#team-count').textContent=count>56?`${count} teams`:`${count} / 56 teams`;
-  $('#team-add-help').textContent=count>=56?'The 56-team limit has been reached.':'Use the assigned number to hand out the team’s slips. Up to 56 teams.';
+  $('#team-add-help').textContent=count>56?'This roster exceeds the 56-team limit for new sign-ups.':count===56?'The 56-team limit has been reached.':'Use the assigned number to hand out the team’s slips. Up to 56 teams.';
   $('#new-team-name').disabled=busy||!!pending||count>=56;
   $('button[type="submit"]',form).disabled=busy||!!pending||count>=56;
   const result=$('#team-add-result');
@@ -1336,9 +1492,33 @@ async function addTeam(form) {
   catch(error){showTeamError(error.message);}
 }
 
+function registrationURL() {
+  const configured = document.querySelector('meta[name="registration-origin"]')?.content;
+  const origin = configured || location.origin;
+  const {hostname} = new URL(origin);
+  return /^(?:127\.|localhost$|\[::1\]$|0\.0\.0\.0$)/i.test(hostname) ? '' : origin + '/register';
+}
+
 function selfRegistrationMarkup() {
-  const link=location.origin+'/register';
-  return `<section class="panel"><div class="panel-head"><h2>Team registration</h2><span id="self-registration-status" class="badge badge-muted">Loading…</span></div><div class="panel-body"><p class="setup-intro">Share this page with one person from each team. They enter a name and receive their team number. No staff code needed.</p><div class="registration-share"><img id="registration-qr" src="/api/qr?url=${encodeURIComponent(link)}" alt="QR code for team registration"><div><label for="self-registration-link">Team sign-up link</label><input id="self-registration-link" readonly value="${esc(link)}"><div class="actions section-gap"><button class="btn btn-small" data-action="copy-registration-link">Copy sign-up link</button><a class="btn btn-small" href="${esc(link)}" target="_blank" rel="noopener">Open registration page</a></div></div></div><div class="actions section-gap"><button class="btn btn-primary" data-action="registration-toggle" disabled>Loading registration…</button></div><p class="field-help">Close registration when all teams have joined. Resetting or importing a new contest closes it automatically.</p></div></section>`;
+  const link=registrationURL();
+  const share=link ? `<div class="registration-share">
+      <img id="registration-qr" src="/api/qr?url=${encodeURIComponent(link)}" alt="QR code for team registration">
+      <div><label for="self-registration-link">Team sign-up link</label>
+        <input id="self-registration-link" readonly value="${esc(link)}">
+        <div class="actions section-gap">
+          <button class="btn btn-small" data-action="copy-registration-link">Copy sign-up link</button>
+          <a class="btn btn-small" href="${esc(link)}" target="_blank" rel="noopener">Open registration page</a>
+        </div>
+      </div>
+    </div>` : `<p id="local-registration">This address only works on this device. To share a QR code, open the grading desk at its network address. <a href="/register" target="_blank" rel="noopener">Preview registration</a></p>`;
+  return `<section class="panel"><div class="panel-head"><h2>Team registration</h2>
+    <span id="self-registration-status" role="status" class="badge badge-muted">Loading…</span></div>
+    <div class="panel-body">
+      <p class="setup-intro" id="registration-instructions">Checking available places…</p>
+      <button class="btn btn-primary" data-action="registration-toggle" disabled>Loading registration…</button>
+      <div id="registration-sharing" class="section-gap">${share}</div>
+      <p class="field-help">Resetting or importing a contest closes registration.</p>
+    </div></section>`;
 }
 
 async function refreshRegistration() {
@@ -1359,9 +1539,22 @@ function updateSetupExtras() {
   if(!isAdmin()||view!=='setup')return;
   const registration=registrationStatus?.contest_id===state?.contest_id?registrationStatus:null;
   const toggle=$('[data-action="registration-toggle"]');
-  if(toggle){toggle.disabled=busy||!!pending||!registration;toggle.textContent=registration?(registration.open?'Close registration':'Open registration'):'Connecting…';}
+  const full=registration && (registration.remaining<=0 || state.teams.length>=56);
+  if (toggle) {
+    toggle.disabled=busy || !!pending || !registration || (full && !registration.open);
+    toggle.textContent=!registration?'Connecting…':registration.open?'Close registration':full?'No places left':'Open registration';
+  }
   const badge=$('#self-registration-status');
-  if(badge&&registration){badge.textContent=registration.open?(registration.remaining>0?'Open':'Full'):'Closed';badge.className='badge '+(registration.open?'badge-green':'badge-muted');}
+  if (badge) {
+    const status=!registration?'Unavailable':full?'Full':registration.open?'Open':'Closed';
+    if (badge.textContent!==status) badge.textContent=status;
+    badge.className='badge '+(status==='Open'?'badge-green':'badge-muted');
+    $('#registration-sharing').hidden=!!full || !registration;
+    $('#registration-instructions').textContent=!registration?'Checking available places…'
+      :full?'All 56 sign-up places are taken. Existing team numbers still work.'
+      :registration.open?`${registration.remaining} places left. One person per team enters a name to get a team number.`
+      :'Open sign-up when you are ready to give out team numbers.';
+  }
   const fields=$('#answer-key-fields');if(fields)fields.disabled=busy||!!pending||!!answerReloading||!answerDraft||answerDraft.contest_id!==state?.contest_id;
   const save=$('#answer-key-form button[type="submit"]');if(save)save.disabled=fields?.disabled??true;
   const reload=$('[data-action="reload-answer-key"]');if(reload)reload.disabled=busy||!!pending||!!answerReloading;
@@ -1370,6 +1563,7 @@ function updateSetupExtras() {
 async function toggleRegistration() {
   noPending();
   if(!registrationStatus||registrationStatus.contest_id!==state.contest_id)throw new Error('Wait for registration status to load.');
+  if (!registrationStatus.open && (registrationStatus.remaining<=0 || state.teams.length>=56)) throw new Error('All sign-up places are taken.');
   await beginChange('registration_settings','POST','/api/registration/settings',{open:!registrationStatus.open,version:registrationStatus.version},{label:'Change team registration availability'});
   await refreshRegistration();
 }
@@ -1441,6 +1635,63 @@ async function saveAnswerKey(form) {
   }catch(error){showAnswerError(error.message);}
 }
 
+// Unfinished rules stay on this desk until the user saves, signs out or changes contest.
+function ruleValues(form) {
+  const values=Object.fromEntries(new FormData(form));
+  values.numbered_slips=form.elements.numbered_slips.checked;
+  return values;
+}
+
+function savedRules() {
+  const {contest_name, question_count, slip_limit, base_score, miss_multiplier, ratio_rule, numbered_slips} = state.settings;
+  return JSON.stringify({contest_name, question_count, slip_limit, base_score, miss_multiplier, ratio_rule, numbered_slips});
+}
+
+function prepareRules() {
+  const form=$('#settings-form');
+  const revert=$('#rules-revert');
+  function showStatus() {
+    $('#rules-status').textContent=rulesDraft.original!==savedRules()
+      ? 'Rules changed at another desk. Review the saved rules before replacing them.'
+      : 'Unsaved changes on this desk.';
+    revert.hidden=false;
+  }
+  if (rulesDraft?.contest===state.contest_id) {
+    for (const [name,value] of Object.entries(rulesDraft.values)) {
+      const input=form.elements.namedItem(name);
+      if (input.type==='checkbox') input.checked=value;
+      else input.value=value;
+    }
+    showStatus();
+  }
+  form.addEventListener('input',()=>{
+    rulesDraft={contest:state.contest_id, values:ruleValues(form), original:rulesDraft?.original ?? savedRules()};
+    showStatus();
+  });
+  revert.addEventListener('click',()=>{
+    if(!confirm('Discard your unfinished rules and reload saved rules?'))return;
+    rulesDraft=null;
+    renderSetup();
+    $('#contest-name').focus();
+  });
+}
+
+function setupNavigation() {
+  const list=$('#setup-jump');
+  const targets=document.querySelectorAll('.setup-grid > .stack > .panel h2');
+  targets.forEach((title,i)=>{
+    title.tabIndex=-1;
+    title.classList.add('setup-target');
+    list.add(new Option(title.textContent,String(i)));
+  });
+  $('#setup-jump-form').addEventListener('submit', event=>{
+    event.preventDefault();
+    const title=targets[Number(list.value)];
+    title.focus({preventScroll:true});
+    title.scrollIntoView({block:'start'});
+  });
+}
+
 function renderSetup() {
   clearPaperDownloads();
   const s=state.settings;
@@ -1448,7 +1699,11 @@ function renderSetup() {
   const hasData = state.teams.length || state.questions.length || state.slips.length;
   $('#main').innerHTML = heading('Contest setup','Register teams, load your answer key, and invite your graders.',`<button class="btn" data-action="backup">${icon('download')} Back up database</button>
       <button class="btn" data-action="export">${icon('download')} Export contest</button>
-      <button class="btn btn-danger" data-action="reset">${icon('undo')} Reset contest</button>`) + `<div class="setup-grid">
+      <button class="btn btn-danger" data-action="reset">${icon('undo')} Reset contest</button>`) + `<form id="setup-jump-form">
+      <label for="setup-jump">Jump to</label>
+      <select id="setup-jump" required><option value="">Choose a section</option></select>
+      <button class="btn" type="submit">Go to section</button>
+    </form><div class="setup-grid">
       <div class="stack">${teamRegistrationMarkup()}${answerKeyMarkup()}<section class="panel">
       <div class="panel-head">
       <h2>Import workbook</h2><span id="setup-workbook-count" class="badge ${hasData?'badge-green':'badge-muted'}">${state.teams.length} teams · ${state.questions.length} answers</span></div>
@@ -1495,7 +1750,9 @@ function renderSetup() {
       <div class="notice section-gap">
       <p><strong>Lower score wins.</strong><br>(Base + sum of ${s.ratio_rule==='ceil_minus_one'?'ceiling(max / min) − 1':'floor(max / min)'} for good intervals) × multiplier<sup>missed questions</sup><br>
       <a href="https://estimathon.com/how-to-play" target="_blank" rel="noopener">Official Estimathon rules ↗</a></p></div>
+      <p id="rules-status" class="field-help" role="status"></p>
       <div class="form-footer"><small>Changes recalculate all standings.</small>
+      <button id="rules-revert" class="btn" type="button" hidden>Discard rule edits</button>
       <button class="btn btn-primary" type="submit">Save rules</button></div></form></section></div>
       <aside class="stack">${presentationControls()}${selfRegistrationMarkup()}<section class="panel">
       <div class="panel-head">
@@ -1527,6 +1784,8 @@ function renderSetup() {
       <p class="setup-intro">Freeze the public board for the last few minutes. Grading and the audit grid stay live.</p>
       <button class="btn" data-action="freeze">${icon(s.frozen?'play':'pause')} ${s.frozen?'Unfreeze scoreboard':'Freeze scoreboard'}</button>
       <p class="field-help">${s.frozen?'The public is seeing the frozen standings.':'The public scoreboard is live.'}</p></div></section></aside></div>`;
+  setupNavigation();
+  prepareRules();
   updateSetupTeams();
   updateSetupExtras();
   if(presentationDurationDraft!==null)$('#round-duration').value=presentationDurationDraft;
@@ -1542,8 +1801,13 @@ async function loadConnection() {
   try {
     connection = await api('/api/connection');
     if (!$('#connection-info')||token!==session?.token||view!=='setup') return;
-    const urls = connection.urls.filter(url => { try { return ['http:','https:'].includes(new URL(url).protocol); } catch { return false; } });
-    const url = urls.find(u=>!u.includes('127.0.0.1')&&!u.includes('localhost')) || urls[0] || location.origin;
+    const url = registrationURL().replace(/\/register$/, '');
+    if (!url) {
+      $('#connection-info').innerHTML=`<span class="code-box">${esc(connection.grader_code)}</span>`;
+      $('#connection-intro').textContent='Grader code for this computer';
+      $('#connection-help').textContent='To invite other graders, open the grading desk at its network address.';
+      return;
+    }
     $('#connection-info').innerHTML = `<div class="connection"><img src="/api/qr?url=${encodeURIComponent(url)}" alt="QR code to join the grading app"><div><a class="connection-url mono" href="${esc(url)}" target="_blank" rel="noopener">${esc(url)}</a><label>Grader access code</label><span class="code-box">${esc(connection.grader_code)}</span></div></div><div class="actions section-gap"><button class="btn btn-small" data-action="copy-invite">Copy invitation</button></div>`;
     $('#connection-intro').textContent = connection.hosted ? 'Open this link from any internet connection and sign in with your name and the grader code.' : 'Join the host’s Wi-Fi, open this link, and sign in with your name and the grader code.';
     $('#connection-help').textContent = connection.hosted ? 'Each grading desk needs internet access. Use one tab per grader, with a separate device or browser profile for each grader.' : 'Keep the host laptop awake and this app running. Use one tab per grader desk, with a separate device or browser profile for each grader. No internet needed once installed.';
@@ -1565,7 +1829,7 @@ async function refreshState(force = false) {
   state = next;
   if(paperDownloads&&paperDownloads.fingerprint!==paperSetupFingerprint(state,paperDownloads.selected))clearPaperDownloads();
   const contestChanged = previous?.contest_id && previous.contest_id !== next.contest_id;
-  if(contestChanged){teamNameDraft='';teamDraftContestId=next.contest_id;lastTeamAdded=null;answerDraft=null;registrationStatus=null;answerRequest++;registrationRequest++;}
+  if(contestChanged){rulesDraft=null;teamNameDraft='';teamDraftContestId=next.contest_id;lastTeamAdded=null;answerDraft=null;registrationStatus=null;answerRequest++;registrationRequest++;}
   if (contestChanged) { projectorFrame=null;presentationRequest++;presentationDurationDraft=null;lastReadback = null; queueData=null; if(gradeSelection)gradeSelection.stale=true;saveWorkflow();if (dialog.open) dialog.close(); }
   if (lastReadback) {
     const slip = state.slips.find(s => s.id === lastReadback.slip.id);
@@ -1582,7 +1846,7 @@ async function refreshState(force = false) {
       if ($('#desk-stats')) $('#desk-stats').innerHTML=stats();
       if ($('#recent-slips')) $('#recent-slips').innerHTML=recentMarkup();
       if ($('#mini-board')) $('#mini-board').innerHTML=miniBoard();
-      if ($('#readback')) $('#readback').innerHTML=readbackMarkup();
+      updateReadback();
       if ($('#team-options')) $('#team-options').innerHTML=state.teams.map(team=>`<option value="${esc(team.id+' · '+team.name)}"></option>`).join('');
     }
   } else if(view==='setup'){if(contestChanged)renderSetup();else{updateSetupTeams();loadAnswerKey();}}
@@ -1652,7 +1916,8 @@ async function executePending() {
         clearedEntry=true;
         syncEntryInputs();
       }
-      if ($('#readback')) $('#readback').innerHTML=readbackMarkup();
+      updateReadback();
+      try { markSaved(); } catch { /* Feedback must never interrupt a recorded grade. */ }
       if (view!=='grade') notify(`Saved ${result.slip.team_name} · slip ${result.slip.slip_number}.`);
     } else if(record.kind==='team_add') {
       lastTeamAdded={...result.team,contest_id:record.contest_id};
@@ -1667,7 +1932,7 @@ async function executePending() {
       if(dialog.open)dialog.close();
     } else if(record.kind==='undo') {
       lastReadback=null;
-      if($('#readback'))$('#readback').innerHTML=readbackMarkup();
+      updateReadback();
     } else if(record.kind==='presentation') {
       if(record.body.action==='set_duration')presentationDurationDraft=null;
       presentationRequest++;
@@ -1697,7 +1962,7 @@ async function executePending() {
     if(session?.token===token&&view==='grade'&&!dialog.open&&!(record.kind==='create'&&!clearedEntry&&activeEntry))focusEntry();
   }
   if(saved && session?.token===token) {
-    const message=record.kind==='answer_key'?'Answer key saved. Live scores now use these answers.':record.kind==='registration_settings'?(result.open?'Team registration is open. Share the link with teams.':'Team registration is closed.'):record.kind==='presentation'?'Projector and shared clock updated.':['create','team_add'].includes(record.kind)?'':record.kind==='edit'?'Correction saved.':record.kind==='undo'?'Your last grade was removed. Checked-in paper returns to clarification; direct entries free their slot.':record.kind==='intake'?'Paper received.':record.kind==='queue_claim'?(result.item?'Paper assigned to your desk.':''):record.kind==='queue_release'?'Paper released to waiting.':record.kind==='queue_note'?'Paper status and note saved.':'Grade removed. Checked-in paper returns to clarification; direct entries free their slot.';
+    const message=record.kind==='answer_key'?'Answer key saved. Live scores now use these answers.':record.kind==='registration_settings'?(result.open?(result.remaining>0?'Team registration is open.':'All sign-up places are taken.'):'Team registration is closed.'):record.kind==='presentation'?'Projector and shared clock updated.':['create','team_add'].includes(record.kind)?'':record.kind==='edit'?'Correction saved.':record.kind==='undo'?'Your last grade was removed. Checked-in paper returns to clarification; direct entries free their slot.':record.kind==='intake'?(view==='queue'?'':'Paper received.'):record.kind==='queue_claim'?(result.item?'Paper assigned to your desk.':''):record.kind==='queue_release'?'Paper released to waiting.':record.kind==='queue_note'?'Paper status and note saved.':'Grade removed. Checked-in paper returns to clarification; direct entries free their slot.';
     await refreshAfterSave(message);
     if(record.kind==='answer_key')await loadAnswerKey();
     if(record.kind==='team_add'){
@@ -1816,6 +2081,7 @@ function openEdit(id) {
       <button class="btn" type="button" data-action="close-dialog">Cancel</button>
       <button class="btn btn-primary" type="submit">Save correction</button></div></form>`;
   dialog.showModal();
+  $('#edit-form :is(input:not([type=hidden]),select):not(:disabled):not([readonly])').focus();
 }
 
 async function saveEdit(form) {
@@ -1848,7 +2114,30 @@ function chooseTeam() {
   const value=field.value.trim().toLowerCase();
   const team=state.teams.find(t=>`${t.id} · ${t.name}`.toLowerCase()===value||String(t.id)===value) || state.teams.find(t=>t.name.toLowerCase()===value);
   if(!team){notify('Choose a team from the suggestions.',true);field.focus();return;}
-  if(gradeSelection?.queue_id){notify('Finish or release the claimed paper before choosing another team.',true);return;}gradeSelection=null;saveWorkflow();if($('#grade-selection'))$('#grade-selection').innerHTML='';saveDraft(`${team.id} `,state.contest_id);syncEntryInputs();focusEntry();field.value='';
+  if (gradeSelection?.queue_id) {
+    notify('Finish or release the claimed paper before choosing another team.', true);
+    return;
+  }
+  if (busy || pending) { notify('Finish the current save before choosing a team.',true); return; }
+  let parts;
+  try { parts = entryParts(); } catch { /* Preserve malformed lines until explicitly discarded. */ }
+  if (parts && Number(parts[0]) === team.id && draftContestId === state.contest_id) {
+    field.value = '';
+    focusEntry();
+    return;
+  }
+  if ((!parts || parts.slice(1).some(value=>value.trim()) || gradeSelection || (draftContestId && draftContestId!==state.contest_id))
+      && !confirm(`Discard the unfinished slip and start a new one for Team ${team.id}?`)) {
+    focusEntry();
+    return;
+  }
+  gradeSelection = null;
+  saveWorkflow();
+  if ($('#grade-selection')) $('#grade-selection').innerHTML='';
+  saveDraft(`${team.id} `,state.contest_id,{numbered:state.settings.numbered_slips});
+  syncEntryInputs();
+  focusEntry();
+  field.value='';
 }
 
 function paperSetupFingerprint(source, selected) {
@@ -1970,10 +2259,13 @@ document.addEventListener('submit',async event=>{
       location.hash=view;
     }else if(form.id==='settings-form'){
       noPending();
-      const values=Object.fromEntries(new FormData(form));
+      if (rulesDraft && rulesDraft.original!==savedRules() && !confirm('Rules have changed at another desk. Replace those changes with the rules shown here?')) return;
+      const values=ruleValues(form);
       for(const k of ['question_count','slip_limit','base_score','miss_multiplier'])values[k]=Number(values[k]);
-      values.numbered_slips=$('input[name="numbered_slips"]',form).checked;
-      await api('/api/settings',{method:'PUT',body:values,headers:{'X-Contest-ID':form.dataset.contestId}});stateEpoch++;await refreshAfterSave('Contest rules saved. Scores recalculated.',true);
+      const submitted=rulesDraft;
+      await api('/api/settings',{method:'PUT',body:values,headers:{'X-Contest-ID':form.dataset.contestId}});
+      if (submitted===rulesDraft) rulesDraft=null;
+      stateEpoch++;await refreshAfterSave('Contest rules saved. Scores recalculated.',true);
     }else if(form.id==='import-form'){
       noPending();
       const result=await api('/api/import',{method:'POST',body:new FormData(form),headers:{'X-Contest-ID':form.dataset.contestId}});stateEpoch++;lastReadback=null;await refreshAfterSave(`Workbook imported.${result.backup_file?' Previous contest backed up automatically.':''}`,true);
@@ -1986,11 +2278,6 @@ document.addEventListener('submit',async event=>{
 });
 
 document.addEventListener('click',async event=>{
-  if(event.target.closest('#contest-menu')){
-    const toggle=$('#contest-menu');
-    toggle.setAttribute('aria-expanded', String(toggle.getAttribute('aria-expanded') !== 'true'));
-    return;
-  }
   if (event.target.closest('.wordmark')) {
     $('#menu-toggle').setAttribute('aria-expanded','false');
     if (view==='grade') focusEntry();
@@ -2003,7 +2290,8 @@ document.addEventListener('click',async event=>{
   const action=button.dataset.action;
   try {
     if(await workflowAction(action,button))return;
-    if(action==='entry-mode')changeEntryMode(button.dataset.mode);
+    if(action==='retry-audit')await updateAudit();
+    else if(action==='entry-mode')changeEntryMode(button.dataset.mode);
     else if(action==='entry-focus'){entryPreferences.focus[isAdmin()?'admin':'grader']=!entryOnlyActive();view='grade';location.hash='grade';saveEntryPreferences();renderView();}
     else if(action==='presentation')await changePresentation(button.dataset.presentation);
     else if(action==='registration-toggle')await toggleRegistration();
@@ -2022,7 +2310,7 @@ document.addEventListener('click',async event=>{
     else if(action==='demo'){noPending();button.disabled=true;await api('/api/demo',{method:'POST',body:{confirm:'LOAD DEMO'}});stateEpoch++;await refreshAfterSave('Practice contest loaded. Try team 12, slip 9, question 7, interval 300–5k.',true);}
     else if(action==='reset')openResetContest();
     else if(action==='copy-invite'){
-      const url=connection.urls.find(u=>!u.includes('127.0.0.1')&&!u.includes('localhost'))||connection.urls[0]||location.origin;
+      const url=registrationURL().replace(/\/register$/, '');
       const text=`Join the Estimathon grading desk${connection.hosted?'':' on the same Wi-Fi'}: ${url}\nGrader access code: ${connection.grader_code}\nSign in with your own name.`;
       if(navigator.clipboard&&window.isSecureContext){await navigator.clipboard.writeText(text);notify('Grader invitation copied.');}else prompt('Copy this invitation:',text);
     }else if(action==='paper-pdf'){button.disabled=true;await downloadPaperSlips(button);}
@@ -2050,9 +2338,9 @@ document.addEventListener('input',event=>{
   if(event.target.id==='slip-line'){saveDraft(event.target.value,entryDraft?draftContestId:state?.contest_id);const help=$('#entry-placeholder-help');if(help)help.hidden=!event.target.value.includes('?');}
   if(event.target.dataset.entryField)captureEntryFields();
   if(event.target.id==='log-search'){logSearch=event.target.value;updateLogTable();}
-  if(event.target.id==='audit-search'){auditSearch=event.target.value;clearTimeout(window.auditSearchTimer);window.auditSearchTimer=setTimeout(updateAudit,200);}
+  if(event.target.id==='audit-search')auditSearch=event.target.value;
 });
-document.addEventListener('change',event=>{if(['print-team','print-codes'].includes(event.target.id))clearPaperDownloads();if(event.target.id==='board-order'){boardOrder=event.target.value;boardPage=0;boardNextPageAt=Date.now()+12000;paintBoard();}if(event.target.id==='team-search' && state?.teams.some(t=>`${t.id} · ${t.name}`===event.target.value)) chooseTeam();});
+document.addEventListener('change',event=>{if(['print-team','print-codes'].includes(event.target.id))clearPaperDownloads();if(event.target.id==='board-order'){boardOrder=event.target.value;boardPage=0;boardNextPageAt=Date.now()+12000;paintBoard();}});
 document.addEventListener('keydown',event=>{
   const shortcut=!event.repeat&&!event.ctrlKey&&!event.metaKey&&!event.altKey&&!['INPUT','SELECT','TEXTAREA'].includes(event.target.tagName);
   if(isProjector&&shortcut&&!$('.projector-menu')?.open){
@@ -2062,10 +2350,7 @@ document.addEventListener('keydown',event=>{
     event.preventDefault();
     changeBoardPage(event.key==='ArrowLeft'?-1:1,event.shiftKey);
   }
-  if(event.key==='Escape' && $('#contest-menu[aria-expanded="true"]')){
-    $('#contest-menu').setAttribute('aria-expanded','false');
-    $('#contest-menu').focus();
-  }
+  if(event.key==='Escape' && !dialog.open && !$('#toast').hidden){$('#toast').hidden=true;toastHandler?.abort();}
   if(event.key==='Escape' && $('#menu-toggle[aria-expanded="true"]') && !dialog.open) {
     $('#menu-toggle').setAttribute('aria-expanded','false');
     $('#menu-toggle').focus();

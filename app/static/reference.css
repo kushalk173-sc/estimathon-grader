@@ -1,0 +1,38 @@
+.reference-page { background: white; overflow-wrap: anywhere }
+.reference-heading { padding: 32px var(--gutter); background: var(--bg); color: var(--nav) }
+.reference-heading h1 { font: normal var(--title)/1.12 var(--serif); margin-bottom: 16px }
+.reference-heading p { margin-bottom: 8px }
+.reference-heading a { display: inline-block; padding-block: 8px }
+#swagger-ui .information-container, #reference .api-info { display: none }
+#swagger-ui .swagger-ui .wrapper { padding: 0 var(--gutter); max-width: none }
+#swagger-ui .opblock, #swagger-ui .opblock-summary { border-radius: 0; box-shadow: none }
+#swagger-ui .opblock-summary-path { min-width: 0; max-width: 100%; overflow-wrap: anywhere }
+#swagger-ui .opblock-tag { font: bold var(--subhead) Arial, sans-serif }
+#swagger-ui .opblock-summary-method { min-width: 72px; text-shadow: none; color: white; background: var(--nav) }
+#swagger-ui .opblock-summary-delete .opblock-summary-method { background: var(--red) }
+#swagger-ui .opblock-summary-post .opblock-summary-method { background: var(--green) }
+#swagger-ui .opblock-summary-put .opblock-summary-method { background: var(--amber) }
+#swagger-ui :is(.opblock-body, .model-box), #reference pre { overflow: auto; max-width: 100% }
+#reference .redoc-wrap, #reference .api-content { min-width: 0 }
+#reference .menu-content { background: var(--bg) }
+@media (max-width: 720px) {
+  #swagger-ui .opblock-summary-control { flex-wrap: wrap; gap: 8px }
+  #swagger-ui .opblock-summary-path { flex: 1 1 120px; margin: 0; padding: 0 }
+  #swagger-ui .opblock-summary-description { flex: 1 1 100%; padding: 0 }
+  #swagger-ui .opblock-summary { align-items: flex-start }
+  #swagger-ui .opblock-summary :is(.copy-to-clipboard,.authorization__btn) { margin: 0 }
+  #reference .api-content { width: 100% }
+}
+
+#reference h5 { color: var(--muted) }
+#reference button[aria-expanded] { color: var(--ink) }
+#reference .http-verb { background-color: var(--nav) }
+#reference [role=tabpanel] :is(h5,button) { color: white }
+
+#reference .tab-error[aria-selected=false] { color: #ffb89d; background: #17283e }
+#reference .tab-error[aria-selected=true] { color: var(--red); background: white }
+#swagger-ui .opblock-summary-path-description-wrapper { flex-wrap: wrap; min-width: 0; gap: 8px }
+@media (max-width: 720px) {
+  #swagger-ui .opblock-summary-path-description-wrapper { padding: 0; flex: 1 1 136px }
+  #swagger-ui .opblock-summary-path, #swagger-ui .opblock-summary-description { margin: 0 }
+}

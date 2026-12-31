@@ -74,6 +74,7 @@ def main() -> None:
         raise SystemExit(1) from exc
     app = create_app(args.db.resolve())
     app.state.port = args.port
+    app.state.bind_host = args.host
     if args.demo:
         try:
             app.state.seed_demo()

@@ -1,0 +1,85 @@
+/* Put the size of the waiting tray beside the action that takes its first slip. */
+#queue-stats {
+  display: inline-flex;
+  align-items: baseline;
+  gap: 8px;
+  margin-right: 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+#queue-stats strong {
+  font-size: var(--title);
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+  color: var(--nav);
+}
+#queue-own-claim .notice { margin-bottom: 16px; justify-content: space-between }
+#queue-note-link .btn { margin-block: 0 16px }
+
+/* Keep the identifiers in the same order and on the same line as the paper. */
+.queue-intake-grid {
+  grid-template-columns: minmax(0, 3fr) minmax(256px, 2fr);
+  gap: 48px;
+  align-items: center;
+  border-top: 2px solid var(--nav);
+  padding: 24px 0;
+}
+.queue-intake-grid > *, #intake-form > * { min-width: 0 }
+#intake-form {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
+  gap: 16px;
+  align-items: end;
+  margin-top: 16px;
+}
+#intake-form .btn { min-height: 48px }
+.queue-tools { padding-left: 32px; border-left: 1px solid var(--border) }
+.queue-tools .optional-scanner { margin: 0 }
+.queue-tools summary { min-height: 48px; padding-block: 12px; color: var(--nav) }
+.queue-tools summary:hover { text-decoration: underline }
+.queue-tools .guide-list, #intake-scan-form { margin: 8px 0 16px }
+#intake-readback .notice {
+  margin-top: 16px;
+  border-left: 4px solid;
+  color: var(--green);
+  background: var(--green-bg);
+}
+
+/* Each total doubles as its status filter, keeping the first waiting paper in view. */
+.queue-register .toolbar { align-items: center }
+#queue-filter { gap: 8px }
+#queue-filter button { font-variant-numeric: tabular-nums }
+#queue-filter button span { font-weight: normal }
+#queue-search-hint { margin-top: 8px }
+#queue-table .empty .btn { margin-top: 16px }
+#queue-table .table-wrap th:first-child { width: 20% }
+#queue-table .table-wrap th:last-child { width: 24% }
+#queue-table .table-wrap tr:focus-within { background: var(--surface) }
+#queue-table td:first-child strong { color: var(--nav); font-variant-numeric: tabular-nums }
+#queue-table .actions .btn-ghost { color: var(--muted) }
+#queue-table .actions .btn-ghost:is(:hover, :focus-visible) { color: var(--red); background: var(--red-bg) }
+
+@container (max-width: 940px) {
+  #queue-table .table-wrap td:empty { display: none }
+  #queue-table .table-wrap td:first-child::before { display: none }
+  #queue-table .table-wrap td:first-child strong { font-size: var(--body) }
+  #queue-table .table-wrap td:last-child::before { display: none }
+  #queue-table .table-wrap td:last-child { align-self: end }
+}
+@media (max-width: 960px) {
+  .queue-register .search-box { max-width: none; flex-basis: 100% }
+  .queue-intake-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 16px }
+  .queue-tools { padding-left: 0; border-left: 0 }
+}
+@media (max-width: 680px) {
+  #queue-stats strong { font-size: var(--subhead) }
+  #queue-filter { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0,1fr)) }
+  #queue-filter [data-status="review"] { grid-column: span 2 }
+  #queue-filter button { padding-inline: 8px; flex-wrap: wrap; row-gap: 0 }
+}
+@media (max-width: 496px) {
+  #intake-form { grid-template-columns: repeat(2, minmax(0, 1fr)) }
+  #intake-form .btn { grid-column: 1 / -1 }
+  .page-heading .actions:has(#queue-next) { display: contents }
+  #queue-next { width: 100% }
+}

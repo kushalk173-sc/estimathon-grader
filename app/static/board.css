@@ -117,11 +117,15 @@ body.projector-mode {
 .projector-registration strong {font-size: 1.25em; color: var(--peach); white-space: nowrap}
 .projector-registration small {font-size: inherit; color: #d7e2f0}
 .projector-header .projector-registration-toggle {padding-inline: 16px}
+#projector-local-signup {max-width: 16em; font-size: .9em}
+#projector-local-signup a {color: white}
 
 /* Common marks and column treatments follow the same scoring key at the desk and on the wall. */
 #board-content {min-width: 0; min-height: 0}
 /* A single exact total may have more digit lines than an entire phone screen. */
 .projector-shell #board-content {overflow-y: auto}
+.projector-shell #board-content:focus-visible {outline-offset: -3px}
+#skip-scores {background: white; color: var(--nav); border: 1px solid var(--nav)}
 .score-empty {
   display: grid;
   height: 100%;
@@ -165,6 +169,9 @@ body.projector-mode {
 }
 #board-content tbody tr:nth-child(even) {--row-color: #f3f5f8}
 #board-content tbody :is(th,td) {background: var(--row-color, #fff)}
+@media (max-width: 960px) {
+  #board-content .tall-score :is(th,td) {vertical-align: top; padding-top: 4px}
+}
 #board-content thead th {
   height: var(--row-head);
   padding-inline: 0;
@@ -201,6 +208,24 @@ body.projector-mode {
   text-overflow: ellipsis;
   vertical-align: middle;
 }
+.board-team-link {
+  display: flex;
+  width: 100%;
+  align-items: center;
+  color: inherit;
+  text-decoration: none;
+}
+.board-team-link > :first-child {
+  flex: none;
+  text-decoration: underline;
+  text-decoration-color: #75859c;
+  text-underline-offset: 2px;
+}
+.board-team-link:is(:hover,:focus-visible) {background: #dce8fa; color: var(--nav)}
+#board-content .board-team-link:focus-visible {outline: 2px solid var(--nav); outline-offset: -2px; box-shadow: none}
+.stacked-names .board-team-link {flex-direction: column; align-items: start}
+.stacked-names .board-team-link > :first-child {width: auto; font-size: .88em}
+.stacked-names .board-team-link > :last-child {max-width: 100%}
 #board-content :is(.rank-score,.score-total,.score-total-heading,.round-total,.round-total-heading,.rank-table th:last-child) {
   font-weight: 800;
   text-align: right;
@@ -323,7 +348,7 @@ body.projector-mode {
   .projector-actions {grid-area: 1 / 3; justify-self: end}
   .projector-timer {grid-area: 2 / 1; display: flex; gap: 8px; text-align: left}
   .projector-live {grid-area: 2 / 3}
-  .projector-registration-toggle {grid-area: 2 / 2}
+  .projector-registration-toggle, #projector-local-signup {grid-area: 2 / 2}
   .projector-registration {grid-area: 3 / 1 / 4 / -1}
   .projector-registration a > span {max-width: 12em}
   #projector-clock {font-size: 2em}
@@ -333,13 +358,22 @@ body.projector-mode {
   .projector-shell {padding: 8px}
   .projector-header {grid-template-columns: minmax(0, 1fr) auto; gap: 8px}
   .projector-title {grid-area: 1 / 1; display: grid; gap: 4px}
-  .projector-title h1 {white-space: normal; overflow-wrap: anywhere; font-size: 1.2em; line-height: 1.1}
+  .projector-title h1 {
+    display: -webkit-box;
+    -webkit-box-orient: vertical;
+    -webkit-line-clamp: 2;
+    white-space: normal;
+    overflow-wrap: anywhere;
+    font-size: 1.2em;
+    line-height: 1.1;
+  }
   .projector-title p, #projector-sync {font-size: 12px}
   .projector-actions {grid-area: 1 / 2}
   .projector-brand {padding: 0; font-size: 12px; border: none; justify-self: start}
   .projector-timer {grid-area: 2 / 1; display: grid; justify-items: start; gap: 4px}
   .projector-live {grid-area: 2 / 2; max-width: 10em}
-  .projector-registration-toggle {grid-area: 3 / 1 / 4 / -1; justify-self: start}
+  .projector-registration-toggle, #projector-local-signup {grid-area: 3 / 1 / 4 / -1; justify-self: start}
+  #projector-local-signup {max-width: none}
   .projector-registration {grid-area: 4 / 1 / 5 / -1}
   .round-pagination {width: 100%; justify-content: space-between}
   .round-pagination > div {flex: 1 0 auto; justify-content: space-between}
@@ -363,7 +397,8 @@ body.projector-mode {
   .projector-title h1 {white-space: nowrap}
   .projector-actions {grid-area: 1 / 4}
   .projector-timer {grid-area: 2 / 2; display: grid; justify-items: start; gap: 0}
-  .projector-header .projector-registration-toggle {grid-area: 2 / 3; padding-inline: 8px}
+  .projector-header .projector-registration-toggle, #projector-local-signup {grid-area: 2 / 3; padding-inline: 8px}
+  #projector-local-signup {max-width: 9em}
   .projector-live {grid-area: 2 / 4; max-width: 9em}
   .projector-menu nav {max-height: calc(100dvh - 96px)}
 }

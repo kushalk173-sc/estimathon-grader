@@ -26,6 +26,11 @@ ORIGIN = 'https://projector-signup-long-hostname.example.test'
 SIGNUP_URL = ORIGIN + '/register'
 
 
+class SignupFixtureServer(ThreadingHTTPServer):
+    # Playwright's synthetic HTTPS route fetches each deferred script and style in parallel.
+    request_queue_size = 32
+
+
 def registration(count, *, opened=True):
     return {'contest_id': 'synthetic-qr-contest', 'contest_name': 'Apex practice Estimathon',
             'open': opened, 'version': 1, 'team_count': count, 'capacity': 56,
@@ -278,16 +283,66 @@ def run_case(browser, local_url, viewport, mode, count, report, *, initial_qr_fa
         context.close()
 
 
+def check_loopback(browser, origin, report):
+    """Only advertise a phone QR from a loopback page with a known shareable origin."""
+    context = browser.new_context(viewport={"width": 320, "height": 568})
+    page = context.new_page()
+    payload = round_payload(team_count=1)
+    payload["board"]["settings"]["contest_name"] = "District contest " + "long" * 24
+    first = payload["board"]["standings"][0]
+    first.update(team_id=1000000, team_name="An unusually long team name", score="1" + "0" * 300)
+    requests = []
+    page.route("**/api/projector", lambda route: route.fulfill(json=payload))
+    page.route("**/api/registration", lambda route: route.fulfill(json=registration(1)))
+
+    def qr(route):
+        url = parse_qs(urlsplit(route.request.url).query)["url"][0]
+        requests.append(url)
+        data = BytesIO()
+        qrcode.make(url).save(data, format="PNG")
+        route.fulfill(content_type="image/png", body=data.getvalue())
+
+    page.route("**/api/qr?*", qr)
+    try:
+        page.goto(origin + "/scoreboard")
+        expect(page.locator("#projector-local-signup")).to_be_visible()
+        expect(page.locator("#projector-registration-toggle")).to_be_hidden()
+        assert not requests
+        page.route("**/scoreboard", lambda route: route.fulfill(
+            content_type="text/html",
+            body=route.fetch().text().replace("<head>", '<head><meta name="registration-origin" content="https://classroom.example.test">')
+        ))
+        for mode in ("round", "final"):
+            payload["display"].update(mode=mode, phase="final" if mode == "final" else "ready")
+            page.reload()
+            page.locator("#projector-registration-toggle").click()
+            expect(page.locator("#projector-registration")).to_be_visible()
+            assert requests[-1] == "https://classroom.example.test/register"
+            expect(page.locator("#projector-registration-link")).to_have_attribute("href", requests[-1])
+            board = page.locator("#board-content")
+            expect(board).to_have_attribute("tabindex", "0")
+            assert board.evaluate("b => b.scrollWidth <= b.clientWidth + 1")
+            assert page.evaluate("document.documentElement.scrollHeight <= innerHeight + 1")
+            row = board.locator('tr[data-team-id="1000000"]')
+            assert row.locator(".board-team-link").bounding_box()["y"] < board.bounding_box()["y"] + board.bounding_box()["height"]
+            assert row.locator(".round-team-name,.rank-team-name").bounding_box()["width"] > 60
+            assert "".join(row.locator(".exact-board-number").inner_text().replace(",", "").split()) == first["score"]
+        report["cases"].append({"status": "passed", "loopback_signup": True, "narrow_extreme_score": True})
+    finally:
+        context.close()
+
+
 def main():
     OUT.mkdir(parents=True,exist_ok=True)
     report={'description':'Public Add teams / Hide QR button, real QR decoding and independent score polling; synthetic data only','cases':[]}
-    server=ThreadingHTTPServer(('127.0.0.1',0),StaticHandler)
+    server=SignupFixtureServer(('127.0.0.1',0),StaticHandler)
     thread=threading.Thread(target=server.serve_forever,daemon=True);thread.start()
     try:
         with sync_playwright() as playwright:
             browser=launch_browser(playwright)
             try:
                 local=f'http://127.0.0.1:{server.server_port}'
+                check_loopback(browser, local, report)
                 for width,height in ((1920,1080),(3840,2160)):
                     for mode in ('round','final'):
                         for count in (7,55):

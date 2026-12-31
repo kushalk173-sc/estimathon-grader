@@ -14,6 +14,7 @@ import time
 import uuid
 from collections import deque
 from contextlib import asynccontextmanager
+from html import escape
 from pathlib import Path
 from urllib.parse import urlparse
 
@@ -33,7 +34,7 @@ from .paper_pdf import install_paper_pdf_routes
 from .roster import install_roster_routes
 from .registration import install_registration_routes
 from .answer_key import install_answer_key_routes
-from .pages import information_page
+from .pages import information_page, install_reference_pages
 from .workbooks import export_workbook, integer, parse_workbook, template, validate_settings
 
 ROOT = Path(__file__).resolve().parent.parent
@@ -293,10 +294,13 @@ def create_app(db_path=None):
         finally:
             keeper.close()
 
-    app = FastAPI(title="Estimathon Grader", version="1.0.0", lifespan=lifespan)
+    app = FastAPI(title="Estimathon Grader", version="1.0.0", lifespan=lifespan, docs_url=None, redoc_url=None)
+    install_reference_pages(app)
     app.add_middleware(RequestBodyLimit)
     app.state.db_path = db_path
     app.state.port = int(os.environ.get("PORT", "8000"))
+    # Only the LAN launcher knows when uvicorn is listening beyond loopback.
+    app.state.bind_host = None
     app.state.seed_demo = lambda: seed_demo(db_path)
     with read(db_path) as conn:
         app.state.admin_code = get_meta(conn, "admin_code")
@@ -765,12 +769,21 @@ def create_app(db_path=None):
             "/scoreboard": ("Scoreboard", "Follow the contest clock, question results and team rankings."),
             "/team-results": ("Team results", "Look up your team number to check scores and paper slip progress."),
         }
-        if request.url.path not in metadata:
-            return FileResponse(static / "index.html")
-        title, description = metadata[request.url.path]
         html = (static / "index.html").read_text(encoding="utf-8")
-        html = html.replace("Staff sign-in ·", f"{title} ·")
-        return HTMLResponse(re.sub(r'(<meta name="description" content=")[^"]*', rf'\g<1>{description}', html))
+        if request.url.path in metadata:
+            title, description = metadata[request.url.path]
+            html = html.replace("Staff sign-in ·", f"{title} ·")
+            html = re.sub(r'(<meta name="description" content=")[^"]*', rf'\g<1>{description}', html)
+
+        origin = public_origin
+        loopback = ("127.0.0.1", "::1", "localhost")
+        if (not origin and request.client and request.client.host in loopback
+                and request.url.hostname in loopback and app.state.bind_host == "0.0.0.0"):
+            origin = next((url for url in local_urls(app.state.port)
+                           if not ipaddress.ip_address(urlparse(url).hostname).is_loopback), None)
+        if origin:
+            html = html.replace("</head>", f'  <meta name="registration-origin" content="{escape(origin)}">\n</head>')
+        return HTMLResponse(html, headers={"Cache-Control": "no-store"})
 
     @app.get("/privacy", include_in_schema=False)
     def privacy():

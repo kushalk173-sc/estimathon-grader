@@ -2,7 +2,9 @@
 
 from datetime import date
 
+from fastapi.openapi.docs import get_swagger_ui_oauth2_redirect_html
 from fastapi.responses import HTMLResponse
+from fastapi.staticfiles import StaticFiles
 
 
 PAGES = {
@@ -49,7 +51,11 @@ PAGES = {
 
 def information_page(key, status=200):
     title, description, content = PAGES[key]
-    return HTMLResponse(f"""<!doctype html>
+    return page(title, description, f"<h1>{title}</h1>{content}", status=status)
+
+
+def page(title, description, content, *, status=200, style="", body_class="info-page"):
+    response = HTMLResponse(f"""<!doctype html>
 <html lang="en">
 <head>
   <meta charset="utf-8">
@@ -58,19 +64,75 @@ def information_page(key, status=200):
   <meta name="description" content="{description}">
   <link rel="icon" href="/static/favicon.svg">
   <link rel="stylesheet" href="/static/common.css">
+  {style}
+  <script src="/static/public.js" defer></script>
 </head>
-<body class="info-page">
+<body class="{body_class}">
   <a class="skip-link" href="#main">Skip to content</a>
-  <header class="site-header">
+  <header class="site-header" data-public-header>
     <a class="site-brand" href="/" aria-label="Estimathon home">
       <img class="estimathon-logo" src="/static/branding/estimathon.webp" alt="Estimathon">
       <img class="apex-logo" src="/static/branding/apex-fund.webp" alt="Apex Fund">
     </a>
     <a href="/">Grading desk</a>
   </header>
-  <main id="main" tabindex="-1"><h1>{title}</h1>{content}</main>
-  <footer class="site-footer"><span>© {date.today().year} Apex Fund</span>
+  <main id="main" tabindex="-1">{content}</main>
+  <footer class="site-footer" data-public-footer><span>© {date.today().year} Apex Fund</span>
     <a href="/privacy">Privacy</a><a href="/terms">Terms</a>
   </footer>
 </body>
 </html>""", status_code=status)
+    if body_class == "reference-page":
+        # Prevent optional remote attribution artwork on a local contest network.
+        response.headers["Content-Security-Policy"] = "img-src 'self' data: blob:"
+    return response
+
+
+def install_reference_pages(app):
+    """Keep the API console and reference usable on an offline contest network."""
+    app.mount("/reference-assets", StaticFiles(packages=[("fastapi_offline", "static")]), name="reference-assets")
+
+    @app.get("/docs", include_in_schema=False)
+    def console():
+        return page(
+            "API console", "Inspect requests and try the Estimathon grading API on this server.",
+            """
+            <div class="reference-heading">
+              <h1>API console</h1>
+              <p>Requests run against this contest. Changes affect the grading desk.</p>
+              <a href="/redoc">Read the API reference</a> · <a href="/openapi.json">OpenAPI schema</a>
+            </div>
+            <div id="swagger-ui"></div>
+            <script src="/reference-assets/swagger-ui-bundle.js" defer></script>
+            <script src="/static/reference.js" defer></script>
+            """,
+            style='<link rel="stylesheet" href="/reference-assets/swagger-ui.css"><link rel="stylesheet" href="/static/reference.css">',
+            body_class="reference-page",
+        )
+
+    @app.get("/redoc", include_in_schema=False)
+    def reference():
+        return page(
+            "API reference", "Browse Estimathon endpoints, request fields and server responses.",
+            """
+            <div class="reference-heading">
+              <h1>API reference</h1>
+              <a href="/docs">Open the API console</a> · <a href="/openapi.json">OpenAPI schema</a>
+            </div>
+            <div id="reference"></div>
+            <script src="/reference-assets/redoc.standalone.js" defer></script>
+            <script src="/static/reference.js" defer></script>
+            """,
+            style='<link rel="stylesheet" href="/static/reference.css">',
+            body_class="reference-page",
+        )
+
+    @app.get("/docs/oauth2-redirect", include_in_schema=False)
+    def oauth_redirect():
+        # Preserve FastAPI's machine callback. A direct visit should return to the console.
+        html = get_swagger_ui_oauth2_redirect_html().body.decode("utf-8")
+        return HTMLResponse(html.replace("<head>", """<head>
+          <meta name="viewport" content="width=device-width, initial-scale=1">
+          <meta name="description" content="Return to the Estimathon API console.">
+          <link rel="icon" href="/static/favicon.svg">
+          <script>if (!window.opener) location.replace("/docs");</script>"""))

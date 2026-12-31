@@ -44,7 +44,7 @@ function clearWorkflowSession() {
 function workflowEntryTools() {
   if (!state.settings.numbered_slips) return '';
   return `<div class="paper-shortcuts">
-    <button class="btn btn-small" data-action="claim-next">Take next waiting slip</button>
+    <button class="btn btn-small" disabled data-action="claim-next">Checking queue…</button>
     <button class="btn btn-small" data-action="set-aside">Needs clarification</button>
   </div>
   <div id="grade-selection" aria-live="polite">${selectionMarkup()}</div>
@@ -149,6 +149,12 @@ async function refreshQueue() {
   if (token !== session?.token || request !== queueRequest || contestId !== state?.contest_id || data.contest_id !== contestId) return;
   const changed = data.revision !== queueData?.revision || data.contest_id !== queueData?.contest_id;
   queueData = data;
+  const next=$('.paper-shortcuts [data-action="claim-next"]');
+  if (next) {
+    next.disabled=!data.own_claim && data.counts.waiting===0;
+    const text=data.own_claim?'Resume assigned slip':next.disabled?'No slips waiting':'Take next waiting slip';
+    if (next.textContent!==text) next.textContent=text;
+  }
   if (!enabled && gradeSelection) {
     gradeSelection = null;
     saveWorkflow();
@@ -177,68 +183,66 @@ function queueStatus(status) {
 }
 
 function queueBadge(status) {
-  const color=status==='graded'?'green':status==='review'?'amber':status==='claimed'?'green':'muted';
+  const color = status === 'graded' ? 'green' : status === 'review' ? 'amber' : 'muted';
   return `<span class="badge badge-${color}">${esc(queueStatus(status))}</span>`;
 }
 
-const queueFilters = [['waiting', 'Waiting'], ['claimed', 'Claimed'], ['review', 'Needs clarification'], ['graded', 'Graded'], ['all', 'All']];
+const queueFilters = [['waiting', 'Waiting'], ['claimed', 'Claimed'], ['graded', 'Graded'], ['review', 'Needs clarification'], ['all', 'All']];
 
 function renderQueue() {
-  const disabled = state.settings.numbered_slips ? '' : 'disabled';
-  const takeNext = `<button class="btn btn-primary" data-action="claim-next" ${disabled}>Take next waiting slip</button>`;
-  $('#main').innerHTML = heading('Paper queue', 'Check in slips for other graders or take the oldest waiting slip.', takeNext) + `
-    <p id="queue-unavailable" class="notice" ${disabled ? '' : 'hidden'}>An organizer must enable numbered slips in Contest setup before check-in.</p>
-    <div id="queue-stats"></div>
+  const disabled = state.settings.numbered_slips && state.teams.length ? '' : 'disabled';
+  const takeNext = `<span id="queue-stats" role="status" aria-atomic="true"></span>
+    <button class="btn btn-primary" id="queue-next" data-action="claim-next" disabled hidden>Take next waiting slip</button>`;
+  $('#main').innerHTML = heading('Paper queue', '', takeNext) + `
+    <p id="queue-unavailable" class="notice" hidden></p>
     <div id="queue-own-claim"></div>
     <div id="queue-note-link"></div>
     <div class="queue-intake-grid">
-      <section class="panel">
-        <div class="panel-head"><h2>Check in a slip</h2></div>
-        <div class="panel-body">
-          <form id="intake-form">
-            <div class="form-grid">
-              <div><label for="intake-team">Team number</label>
-                <input id="intake-team" type="number" inputmode="numeric" min="1" max="1000000" value="${esc(intakeTeamDraft)}" required ${disabled} aria-describedby="intake-error"></div>
-              <div><label for="intake-slip">Slip number</label>
-                <input id="intake-slip" type="number" inputmode="numeric" min="1" max="${state.settings.slip_limit}" value="${esc(intakeSlipDraft)}" required ${disabled} aria-describedby="intake-error"></div>
+      <section>
+        <h2 id="intake-heading">Check in a slip</h2>
+        <form id="intake-form" aria-labelledby="intake-heading">
+          <div><label for="intake-team">Team number</label>
+            <input id="intake-team" type="number" inputmode="numeric" min="1" max="1000000" value="${esc(intakeTeamDraft)}" required ${disabled} aria-describedby="intake-error"></div>
+          <div><label for="intake-slip">Slip number</label>
+            <input id="intake-slip" type="number" inputmode="numeric" min="1" max="${state.settings.slip_limit}" value="${esc(intakeSlipDraft)}" required ${disabled} aria-describedby="intake-error"></div>
+          <button class="btn btn-primary" type="submit" ${disabled}>Mark received</button>
+        </form>
+        <div id="intake-error" role="alert"></div>
+        <div id="intake-readback" role="status" aria-atomic="true"></div>
+      </section>
+      <div class="queue-tools">
+        <details class="optional-scanner">
+          <summary>Check in with a QR scanner</summary>
+          <form id="intake-scan-form">
+            <label for="intake-code">Printed QR code</label>
+            <div class="inline-form">
+              <input id="intake-code" value="${esc(intakeCodeDraft)}" autocomplete="off" spellcheck="false" required ${disabled} aria-describedby="intake-error">
+              <button class="btn" type="submit" ${disabled}>Check in scanned slip</button>
             </div>
-            <button class="btn btn-primary section-gap" type="submit" ${disabled}>Mark received</button>
           </form>
-          <details class="optional-scanner">
-            <summary>Check in with a QR scanner</summary>
-            <form id="intake-scan-form">
-              <label for="intake-code">Printed QR code</label>
-              <div class="inline-form">
-                <input id="intake-code" value="${esc(intakeCodeDraft)}" autocomplete="off" spellcheck="false" required ${disabled} aria-describedby="intake-error">
-                <button class="btn" type="submit" ${disabled}>Check in scanned slip</button>
-              </div>
-            </form>
-          </details>
-          <div id="intake-error" role="alert"></div>
-          <div id="intake-readback" role="status" aria-atomic="true"></div>
-        </div>
-      </section>
-      <section class="panel">
-        <div class="panel-head"><h2>Where each slip goes</h2></div>
-        <div class="panel-body">
+        </details>
+        <details>
+          <summary>Where each slip goes</summary>
           <ol class="guide-list">
-            <li><span class="step" aria-hidden="true">1</span><div><b>Waiting tray</b>After check-in, leave both numbers visible. Check-in records receipt only.</div></li>
-            <li><span class="step" aria-hidden="true">2</span><div><b>Grading desk</b>Take the slip with the assigned team and slip numbers. Release it to return it to the tray.</div></li>
-            <li><span class="step" aria-hidden="true">3</span><div><b>After grading</b>File graded slips in Done. If the writing is unclear, ask the organizer for clarification.</div></li>
+            <li><span class="step" aria-hidden="true">1</span><div><b>Waiting tray</b>Check in each slip in arrival order. Leave its team and slip numbers visible.</div></li>
+            <li><span class="step" aria-hidden="true">2</span><div><b>Grading desk</b>Take the oldest waiting slip and match both numbers before grading. Release it to return it to the tray.</div></li>
+            <li><span class="step" aria-hidden="true">3</span><div><b>After grading</b>File graded slips together. Set unclear papers aside for the organizer.</div></li>
           </ol>
-        </div>
-      </section>
+        </details>
+      </div>
     </div>
-    <section class="panel section-gap" aria-label="Slips by status">
+    <section class="panel queue-register" aria-label="Slips by status">
       <div class="toolbar">
         <div id="queue-filter" class="queue-tabs" role="group" aria-label="Filter slips by status">
-          ${queueFilters.map(([key, label]) => `<button class="btn btn-small${queueFilter === key ? ' btn-primary' : ''}" data-action="queue-filter" data-status="${key}" aria-pressed="${queueFilter === key}">${label}</button>`).join('')}
+          ${queueFilters.map(([key, label]) => `<button class="btn btn-small${queueFilter === key ? ' btn-primary' : ''}" data-action="queue-filter" data-status="${key}" aria-pressed="${queueFilter === key}" aria-controls="queue-table">${label} <span></span></button>`).join('')}
         </div>
         <div class="search-box">
           <label for="queue-search">Search by team, slip or grader</label>
-          <input id="queue-search" type="search" value="${esc(queueSearch)}" aria-controls="queue-table">
+          <input id="queue-search" type="search" value="${esc(queueSearch)}" aria-controls="queue-table" aria-describedby="queue-search-hint">
+          <small id="queue-search-hint">Use a team number or type “Slip” before a slip number.</small>
         </div>
       </div>
+      <div id="queue-count" class="offscreen" role="status" aria-atomic="true"></div>
       <div id="queue-load-error" role="alert"></div>
       <div id="queue-table"><div class="empty muted" role="status">Loading paper queue…</div></div>
     </section>`;
@@ -257,10 +261,10 @@ function updateQueueNoteLink() {
   if (link) replaceQueueContent(link, queueNoteDraft ? '<button class="btn section-gap" data-action="queue-resume-note">Resume unsaved note</button>' : '');
 }
 
-function queueRow(q) {
+function queueRow(q, grade) {
   const action = (operation, label, style = '') => `<button class="btn btn-small ${style}" data-action="queue-${operation}" data-id="${q.id}">${label}<span class="offscreen"> for team ${q.team_id}, slip ${q.slip_number}</span></button>`;
   const actions = [];
-  if (q.status === 'waiting') actions.push(action('claim', 'Take slip'));
+  if (q.status === 'waiting' && !queueData.own_claim) actions.push(action('claim', 'Take slip'));
   if (q.status === 'claimed') {
     if (q.can_grade) actions.push(action('grade', 'Grade slip'));
     if (q.can_release) actions.push(action('release', 'Release slip'), action('review', 'Request clarification'));
@@ -268,13 +272,14 @@ function queueRow(q) {
   }
   if (q.status === 'review' && isAdmin()) actions.push(action('resolve', 'Return to waiting'), action('adjudicate', 'Count as miss'));
   if (q.status !== 'void' && isAdmin()) actions.push(action('void', 'Cancel clerical record', 'btn-ghost'));
+  const desk = q.claimed_by || grade?.grader || (q.status === 'waiting' ? 'Unassigned' : '');
   return `<tr data-queue-id="${q.id}">
     <td data-label="Team / Slip"><strong>Team ${q.team_id} · Slip ${q.slip_number}</strong><small>${esc(q.team_name)}</small></td>
     <td data-label="Status">${queueBadge(q.status)}</td>
     <td data-label="Received">${q.received_at ? `${esc(time(q.received_at))}<small>${esc(q.received_by)}</small>` : q.source === 'direct' ? 'Graded directly' : 'No receipt'}</td>
-    <td data-label="Desk">${esc(q.claimed_by || 'Unassigned')}</td>
-    <td data-label="Note" class="queue-note">${esc(q.reason || 'None')}</td>
-    <td data-label="Actions">${actions.length ? `<div class="actions">${actions.join('')}</div>` : 'None'}</td>
+    <td data-label="Desk">${esc(desk)}</td>
+    <td data-label="Note" class="queue-note">${esc(q.reason || '')}</td>
+    <td data-label="Actions">${actions.length ? `<div class="actions">${actions.join('')}</div>` : ''}</td>
   </tr>`;
 }
 
@@ -294,30 +299,67 @@ function replaceQueueContent(target, markup) {
 
 function updateQueue() {
   if (!queueData || !$('#queue-table')) return;
-  const enabled = state.settings.numbered_slips;
-  $('#queue-unavailable').hidden = enabled;
+  const enabled = state.settings.numbered_slips && state.teams.length > 0;
+  const notice = $('#queue-unavailable');
+  notice.hidden = enabled;
+  if (!enabled) notice.textContent = state.settings.numbered_slips
+    ? 'An organizer must register a team in Contest setup before check-in.'
+    : 'An organizer must enable numbered slips in Contest setup before check-in.';
   $('#intake-slip').max = state.settings.slip_limit;
-  document.querySelectorAll('[data-action="claim-next"], .queue-intake-grid input, .queue-intake-grid button').forEach(control => {
+  document.querySelectorAll('.queue-intake-grid input, .queue-intake-grid button').forEach(control => {
     if (!busy) control.disabled = !enabled;
   });
-  const stats = queueFilters.slice(0, 4).map(([key, label]) =>
-    `<div class="stat"><span class="stat-label">${label}</span><span class="stat-value">${queueData.counts[key]}</span></div>`);
-  replaceQueueContent($('#queue-stats'), `<div class="stats-row">${stats.join('')}</div>`);
+  const waiting = queueData.counts.waiting;
   const own = queueData.own_claim;
+  const next = $('#queue-next');
+  const canTake = enabled && !own && waiting > 0;
+  if (!canTake && document.activeElement === next) $(enabled ? '#intake-team' : '#queue-filter [aria-pressed="true"]').focus();
+  next.disabled = next.hidden = !canTake;
+  replaceQueueContent($('#queue-stats'), enabled ? `<strong>${waiting}</strong> ${waiting === 1 ? 'slip' : 'slips'} waiting` : '');
+  for (const filter of document.querySelectorAll('#queue-filter button')) {
+    const key = filter.dataset.status;
+    const count = key === 'all' ? queueData.items.length : queueData.counts[key];
+    const value = $('span', filter);
+    if (value.textContent !== String(count)) value.textContent = count;
+  }
   replaceQueueContent($('#queue-own-claim'), own ? `<div class="notice">
     <div><strong>Team ${own.team_id} · Slip ${own.slip_number} · ${esc(own.team_name)}</strong><p>This slip is assigned to your desk.</p></div>
-    <button class="btn" data-action="queue-grade" data-id="${own.id}">Resume grading</button>
+    <button class="btn btn-primary" data-action="queue-grade" data-id="${own.id}">Resume grading</button>
   </div>` : '');
   const query = queueSearch.trim().toLowerCase();
-  const items = queueData.items.filter(q => (queueFilter === 'all' || q.status === queueFilter) &&
-    `team ${q.team_id} ${q.team_name} slip ${q.slip_number} ${q.claimed_by || ''} ${q.received_by || ''}`.toLowerCase().includes(query));
+  const grades = new Map(state.slips.map(s => [s.id, s]));
+  const items = queueData.items.filter(q => {
+    if (queueFilter !== 'all' && q.status !== queueFilter) return false;
+    if (!query) return true;
+    const grade = grades.get(q.graded_slip_id);
+    return matchesSlipSearch(query, {...q, question: grade?.question},
+      `Team ${q.team_id} ${q.team_name} Slip ${q.slip_number} ${q.claimed_by || ''} ${q.received_by || ''} ${grade?.grader || ''}`);
+  });
+  const count = `${items.length} matching ${items.length === 1 ? 'slip' : 'slips'}`;
+  const result = $('#queue-count');
+  if (result.textContent !== count) result.textContent = count;
   const table = items.length ? `<div class="table-wrap"><table>
-    <caption class="offscreen">Paper queue, ${items.length} matching ${items.length === 1 ? 'slip' : 'slips'}</caption>
+    <caption class="offscreen">Paper queue, ${count}</caption>
     <thead><tr>${['Team / Slip', 'Status', 'Received', 'Desk', 'Note', 'Actions'].map(label => `<th scope="col">${label}</th>`).join('')}</tr></thead>
-    <tbody>${items.map(queueRow).join('')}</tbody>
-  </table></div>` : query ? empty('No matching slips', 'Try a different team, slip number or grader.')
-    : empty('No paper in this view', queueFilter === 'waiting' ? 'Checked-in slips appear here until a grader takes them.' : 'Choose another status to find a slip.');
+    <tbody>${items.map(q => queueRow(q, grades.get(q.graded_slip_id))).join('')}</tbody>
+  </table></div>` : queueEmptyState(enabled, query);
   replaceQueueContent($('#queue-table'), table);
+}
+
+function queueEmptyState(enabled, query) {
+  if (!enabled) return empty('No paper queue', state.settings.numbered_slips
+    ? 'Registered teams can hand in their numbered slips here.'
+    : 'Grade directly at the grading desk while slips are unnumbered.');
+  if (query) return empty('No matching slips', 'Try another team, slip number or grader, or change the status filter.',
+    '<button class="btn btn-small" data-action="queue-clear-search">Clear search</button>');
+  const messages = {
+    waiting: ['No slips waiting', 'Check in a slip above to add it to the waiting tray.'],
+    claimed: ['No slips claimed', 'Slips appear here when a grader takes them from the waiting tray.'],
+    graded: ['No slips graded yet', 'Completed grades from the grading desk appear here.'],
+    review: ['No slips need clarification', 'A grader can set aside an unclear slip for the organizer to review.'],
+    all: ['No slips recorded', 'Check in the first slip above or enter a grade at the grading desk.']
+  };
+  return empty(...messages[queueFilter]);
 }
 
 async function receivePaper(form,scanned=false) {
@@ -365,7 +407,7 @@ function openQueueNote(action,item=null,restore=false) {
       <h2 id="edit-title">${esc(labels[draft.action])}</h2>
       <p>Team ${esc(draft.team_id)} · Slip ${esc(draft.slip_number)}</p>
     </div>
-    <button class="btn btn-ghost btn-icon" data-action="close-dialog" aria-label="Close clarification dialog">${icon('close')}</button>
+    <button class="btn btn-ghost btn-icon" data-action="close-dialog" aria-label="Close ${['review','intake_review','resolve'].includes(draft.action)?'clarification':'paper'} dialog">${icon('close')}</button>
   </div>
   <form id="queue-action-form">
     <p class="setup-intro">${esc(guidance[draft.action])}</p>
@@ -432,6 +474,13 @@ async function workflowAction(action,button) {
     return true;
   }
   if(action==='queue-resume-note'){if(queueNoteDraft)openQueueNote(queueNoteDraft.action,null,true);return true;}
+  if (action === 'queue-clear-search') {
+    const field = $('#queue-search');
+    queueSearch = field.value = '';
+    field.focus();
+    updateQueue();
+    return true;
+  }
   if (action === 'queue-filter') {
     queueFilter = button.dataset.status;
     document.querySelectorAll('#queue-filter button').forEach(filter => {
@@ -463,7 +512,13 @@ async function workflowSaved(record,result) {
     if(record.body.code){if(intakeCodeDraft.trim()===record.body.code)intakeCodeDraft='';if($('#intake-code'))$('#intake-code').value=intakeCodeDraft;}
     else if(Number(intakeTeamDraft)===record.body.team_id&&Number(intakeSlipDraft)===record.body.slip_number){intakeTeamDraft='';intakeSlipDraft='';if($('#intake-team'))$('#intake-team').value='';if($('#intake-slip'))$('#intake-slip').value='';}
     saveWorkflow();
-    if($('#intake-readback'))$('#intake-readback').innerHTML=`<div class="notice section-gap"><div><strong>Team ${result.item.team_id} · Slip ${result.item.slip_number}</strong><p>${esc(result.item.team_name)} · ${esc(queueStatus(result.item.status))}</p></div></div>`;
+    if ($('#intake-readback')) {
+      const paper = result.item;
+      $('#intake-readback').innerHTML = `<div class="notice"><div>
+        <strong>Team ${paper.team_id} · Slip ${paper.slip_number}</strong>
+        <p>${esc(paper.team_name)} · ${paper.status === 'waiting' ? 'Checked in and waiting' : esc(queueStatus(paper.status))}</p>
+      </div></div>`;
+    }
     const nextField = record.body.code ? $('#intake-code') : $('#intake-team');
     if (nextField && !nextField.value && (document.activeElement === document.body || nextField.form.contains(document.activeElement))) nextField.focus();
   }
@@ -506,64 +561,194 @@ function workflowInput(event) {
 }
 
 function renderTeamResults() {
-  const initial=new URLSearchParams(location.search).get('team_id');
-  feedbackTeam=initial&&/^\d+$/.test(initial)?initial:'';
-  pageMeta('Team results','Look up your team number to check scores and paper slip progress.');
-  app.innerHTML=`<div class="public-page">
-    ${publicHeader([['/register','Register a team'],['/scoreboard','Scoreboard']])}
+  const initial = new URLSearchParams(location.search).get('team_id');
+  pageMeta('Team results', 'Check your Estimathon rank, score, question results and paper slips.');
+  app.innerHTML = `<div class="public-page">
+    ${publicHeader()}
     <main class="team-results-page" id="main" tabindex="-1">
-      ${heading('Team results','Use the number printed on your paper slips.')}
-      <form id="team-results-form" class="team-results-lookup">
-        <div><label for="team-results-number">Team number</label>
-          <input id="team-results-number" type="number" inputmode="numeric" min="1" max="1000000" value="${esc(feedbackTeam)}" required></div>
-        <button class="btn btn-primary" type="submit">Show results</button>
-      </form>
-      <div id="team-results-status" role="status" class="notice section-gap">Connecting to the host…</div>
-      <div id="team-results-content" class="section-gap"></div>
-      <p class="field-help">Give your paper slips to the grading desk. Ask the organizer about corrections.</p>
-    </main>${siteFooter()}
+      <div class="results-lookup">
+        <div>
+          <h1>Team results</h1>
+          <p id="lookup-help">Use the team number printed on your slips.</p>
+        </div>
+        <form id="team-results-form" novalidate>
+          <label for="team-results-number">Team number</label>
+          <div class="lookup-controls">
+            <input id="team-results-number" type="text" inputmode="numeric" enterkeyhint="go" autocomplete="off"
+              required aria-describedby="lookup-help lookup-error" value="${esc(initial || '')}">
+            <button class="btn btn-primary" type="submit">Show results</button>
+          </div>
+          <p id="lookup-error" role="alert"></p>
+        </form>
+      </div>
+      <p id="team-results-status" role="status"></p>
+      <div id="team-results-content"></div>
+      <p class="results-help">Give your slips to the grading desk. Ask an organizer about corrections.</p>
+    </main>
+    ${siteFooter()}
   </div>`;
-  refreshTeamResults();
+  $('#team-results-number').addEventListener('input', () => {
+    // A shared device must never display the previous team's score under a new number.
+    if (feedbackTeam || $('#lookup-error').textContent) clearTeamResults();
+  });
+  if (initial !== null) submitTeamResults(false);
 }
 
+function setLookupMessage(node, message) {
+  if (node.textContent !== message) node.textContent = message;
+}
+
+function lookupError(message) {
+  setLookupMessage($('#lookup-error'), message);
+  $('#team-results-number').setAttribute('aria-invalid', String(Boolean(message)));
+}
+
+function resultStatus(message, state = '') {
+  const status = $('#team-results-status');
+  status.className = state;
+  setLookupMessage(status, message);
+}
+
+function clearTeamResults() {
+  feedbackRequest++;
+  feedbackTeam = '';
+  feedbackData = null;
+  feedbackLoading = '';
+  feedbackMarkup = '';
+  $('#team-results-content').replaceChildren();
+  lookupError('');
+  resultStatus('');
+  if (location.search) history.replaceState(null, '', '/team-results');
+  document.title = 'Team results · Estimathon';
+}
+
+function questionResults(team) {
+  return (team.question_results || []).map(question => {
+    const good = question.status === 'good', miss = question.status === 'miss';
+    const result = good ? `Good · penalty ${esc(num(question.ratio))}` : miss ? 'Miss' : 'No graded slip';
+    return `<li class="${good ? 'good' : miss ? 'miss' : ''}"><b>Q${question.question}</b><span>${result}</span></li>`;
+  }).join('');
+}
+
+function slipResults(team) {
+  const counts = team.processing;
+  if (counts?.received_count == null || !Array.isArray(team.slips)) {
+    return '<p class="results-help">Slip details were unavailable when these results were frozen.</p>';
+  }
+  const totals = [
+    ['received_count', 'Checked in'], ['waiting_count', 'Waiting'], ['claimed_count', 'At a grading desk'],
+    ['review_count', 'Needs clarification'], ['graded_count', 'Graded']
+  ];
+  const slips = team.slips.map(slip => `<li>
+    <b>Slip ${slip.slip_number}</b>
+    <span>${esc(queueStatus(slip.status))}${slip.question ? ` · Q${slip.question}` : ''}</span>
+  </li>`);
+  return `<dl class="slip-totals">
+    ${totals.map(([key, label]) => `<div><dt>${label}</dt><dd>${num(counts[key] ?? 0)}</dd></div>`).join('')}
+  </dl>
+  <p class="results-help">Graders can enter a slip directly, so the graded count can exceed the check-in count.</p>
+  ${slips.length ? `<ul class="result-lines">${slips.join('')}</ul>` : '<p class="results-help">No slips recorded yet.</p>'}`;
+}
+
+let feedbackMarkup = '';
+let feedbackLoading = '';
 function renderFeedback() {
-  const data=feedbackData;
-  if(!data||!$('#team-results-content'))return;
-  const status=$('#team-results-status');
-  status.className=`notice section-gap${!feedbackConnected?' feedback-offline':data.frozen?' feedback-frozen':''}`;
-  const message=!feedbackConnected?`Offline · showing the last received ${data.frozen?'frozen ':''}results. Last connected ${time(feedbackLastConnected)}.`:data.frozen?'Results frozen. Processing details and scores are held together while grading continues.':'Live results · updates every 2 seconds.';
-  if (status.textContent !== message) status.textContent = message;
-  if(!feedbackTeam){$('#team-results-content').replaceChildren();return;}
-  const team=data.teams.find(t=>t.team_id===Number(feedbackTeam));
-  if(!team){
-    const content=$('#team-results-content');
-    if (!content.querySelector('[role="alert"]')) content.innerHTML='<p class="error-box" role="alert">Team not found. Check the number on your slip and try again.</p>';
+  const data = feedbackData;
+  const team = data.teams.find(t => t.team_id === Number(feedbackTeam));
+  if (!team) {
+    feedbackMarkup = '';
+    const content = $('#team-results-content');
+    if (content.childElementCount) content.replaceChildren();
+    resultStatus('');
+    lookupError(data.frozen ? 'This team is missing from the frozen standings. Check with an organizer.'
+      : 'Team not found. Check the number on your slip.');
     return;
   }
-  const processing=team.processing;
-  const available=processing&&processing.received_count!==null&&processing.received_count!==undefined;
-  const html=`<section class="panel"><div class="panel-head"><h2>${esc(team.team_name)} <small>Team ${team.team_id}</small></h2><strong class="rank-result">Rank ${team.rank}</strong></div><div class="panel-body"><div class="feedback-score"><span>Score <strong>${esc(num(team.score))}</strong></span><span>${team.good_count}/${data.settings.question_count} good answers</span><span>${team.slips_used}/${data.settings.slip_limit} graded slips</span></div>${available?`<div class="feedback-processing">${[['received_count','Checked in'],['waiting_count','Waiting'],['claimed_count','At a grading desk'],['review_count','Needs clarification'],['graded_count','Graded']].map(([key,label])=>`<div><strong>${num(processing[key]??0)}</strong><span>${label}</span></div>`).join('')}</div><p class="field-help">Checked-in paper and graded answers are different counts. Paper entered directly can be graded without a recorded check-in.</p>`:'<div class="notice section-gap">Processing details are unavailable for this frozen snapshot. Current queue details remain hidden.</div>'}</div></section><section class="panel section-gap"><div class="panel-head"><h3>Question results</h3><span class="muted">Lower penalties are better</span></div><div class="panel-body feedback-questions">${(team.question_results||[]).map(q=>`<div class="feedback-question ${q.status==='good'?'good':q.status==='miss'?'miss':''}"><strong>Q${q.question}</strong><span>${q.status==='good'?`Good · penalty ${esc(num(q.ratio))}`:q.status==='miss'?'Miss':'No graded slip'}</span></div>`).join('')}</div></section><section class="panel section-gap"><div class="panel-head"><h3>Paper at the desk</h3></div><div class="panel-body">${Array.isArray(team.slips)?team.slips.length?`<div class="feedback-slips">${team.slips.map(s=>`<div><strong>Slip ${s.slip_number}</strong>${queueBadge(s.status)}${s.question?`<small>Question ${s.question}</small>`:''}</div>`).join('')}</div>`:'<p class="muted">No paper has been recorded for this team yet.</p>':'<p class="muted">Slip details are unavailable in this frozen snapshot.</p>'}</div></section>`;
-  const content = $('#team-results-content');
-  if (content.innerHTML !== html) content.innerHTML = html;
-}
-
-async function refreshTeamResults() {
-  const request=++feedbackRequest,selection=feedbackTeam;
-  try {
-    const data=await api('/api/team-results'+(selection?`?team_id=${encodeURIComponent(selection)}`:''));
-    if(request!==feedbackRequest||selection!==feedbackTeam)return;
-    feedbackData=data;feedbackConnected=true;feedbackLastConnected=new Date().toISOString();renderFeedback();
-  }catch(error){
-    if(request!==feedbackRequest||selection!==feedbackTeam)return;
-    feedbackConnected=false;
-    if(error.status===404||!feedbackData?.teams.some(t=>t.team_id===Number(selection))){$('#team-results-content').innerHTML=`<div class="error-box" role="alert">${esc(error.message)}</div>`;$('#team-results-status').textContent=error.status===404?'Check the team number and try again.':'Could not connect. Retrying automatically.';}
-    else renderFeedback();
+  lookupError('');
+  if (!feedbackConnected) {
+    resultStatus(`Offline. Showing ${data.frozen ? 'frozen ' : ''}results last checked at ${time(feedbackLastConnected)}.`, 'offline');
+  } else if (data.frozen) {
+    resultStatus('Results frozen. Scores and slip updates will resume when the organizer releases them.', 'frozen');
+  } else {
+    resultStatus('Live results · updated every 2 seconds', 'live');
+  }
+  const title = `Team ${team.team_id} results · ${data.settings.contest_name}`;
+  if (document.title !== title) document.title = title;
+  const html = `<section aria-labelledby="result-team" class="result-summary">
+      <div>
+        <h2 id="result-team" tabindex="-1">Team ${team.team_id} · <bdi>${esc(team.team_name)}</bdi></h2>
+        <p>${team.good_count}/${data.settings.question_count} good answers · ${team.slips_used}/${data.settings.slip_limit} graded slips</p>
+      </div>
+      <div class="result-numbers">
+        <p>Rank <strong>${team.rank}</strong></p>
+        <p>Score <strong>${esc(num(team.score))}</strong></p>
+      </div>
+    </section>
+    <div class="result-detail">
+      <section aria-labelledby="question-results">
+        <h3 id="question-results">Question results</h3>
+        <p class="results-help">Lower penalties are better.</p>
+        <ul class="result-lines">${questionResults(team)}</ul>
+      </section>
+      <section aria-labelledby="paper-progress">
+        <h3 id="paper-progress">Paper slips</h3>
+        ${slipResults(team)}
+      </section>
+    </div>`;
+  if (html !== feedbackMarkup) {
+    const headingFocused = document.activeElement.id === 'result-team';
+    $('#team-results-content').innerHTML = html;
+    feedbackMarkup = html;
+    if (headingFocused) $('#result-team').focus({preventScroll:true});
   }
 }
 
-function submitTeamResults() {
-  feedbackTeam=$('#team-results-number').value.trim();
-  history.replaceState(null,'',`/team-results?team_id=${encodeURIComponent(feedbackTeam)}`);
-  $('#team-results-content').innerHTML='<div class="empty muted">Loading team results…</div>';
-  refreshTeamResults();
+async function refreshTeamResults(focusResult = false) {
+  const selection = feedbackTeam;
+  if (!selection || feedbackLoading === selection) return;
+  const request = ++feedbackRequest;
+  feedbackLoading = selection;
+  try {
+    const data = await api(`/api/team-results?team_id=${selection}`);
+    if (request !== feedbackRequest) return;
+    if (!Array.isArray(data?.teams) || !data.settings) throw new Error('Incomplete team results');
+    feedbackData = data;
+    feedbackConnected = true;
+    feedbackLastConnected = new Date().toISOString();
+    renderFeedback();
+    // Dismiss the phone keyboard on explicit lookup, without shifting focus on a poll.
+    if (focusResult && $('#team-results-form').contains(document.activeElement)) {
+      const heading = $('#result-team');
+      if (heading) heading.focus();
+      else $('#team-results-number').focus();
+    }
+  } catch (error) {
+    if (request !== feedbackRequest) return;
+    feedbackConnected = false;
+    if (error.status === 404 || error.status === 422) {
+      clearTeamResults();
+      lookupError('Team not found. Check the number on your slip.');
+    } else if (feedbackData?.teams.length) {
+      renderFeedback();
+    } else {
+      resultStatus('Offline. We’ll retry this lookup automatically.', 'offline');
+    }
+  } finally {
+    if (request === feedbackRequest) feedbackLoading = '';
+  }
+}
+
+function submitTeamResults(focusResult = true) {
+  const field = $('#team-results-number');
+  const value = field.value.trim();
+  if (!/^\d+$/.test(value) || Number(value) < 1 || Number(value) > 1000000) {
+    clearTeamResults();
+    lookupError('Enter a team number from 1 to 1,000,000 using digits only.');
+    if (focusResult) field.focus();
+    return;
+  }
+  feedbackTeam = String(Number(value));
+  history.replaceState(null, '', `/team-results?team_id=${feedbackTeam}`);
+  if (!feedbackData) resultStatus(`Looking up team ${feedbackTeam}…`);
+  refreshTeamResults(focusResult);
 }

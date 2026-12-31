@@ -1,0 +1,99 @@
+.team-results-page {
+  width: min(960px, 100% - 2 * var(--gutter));
+  margin: 64px auto;
+  font-variant-numeric: tabular-nums;
+}
+.results-lookup, .result-detail {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  align-items: start;
+  gap: 64px;
+}
+.results-lookup { align-items: center; }
+.results-lookup h1 { font-size: 3rem; }
+#lookup-help { margin-top: 8px; }
+.lookup-controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.lookup-controls input[type="text"] {
+  flex: 1 1 120px;
+  font-size: var(--subhead);
+}
+.lookup-controls input[aria-invalid="true"] { border: 2px solid var(--accent); }
+.lookup-controls .btn { min-height: 48px; font-size: var(--body); }
+#lookup-error, #team-results-status, .results-help, .result-summary p { font-size: var(--small); }
+#lookup-error:empty, #team-results-status:empty { display: none; }
+#lookup-error { margin-top: 8px; color: var(--red); }
+#team-results-status {
+  margin-top: 40px;
+  padding-bottom: 8px;
+  font-weight: 700;
+}
+#team-results-status.live, .result-lines .good { color: var(--green); }
+#team-results-status.frozen { color: var(--amber); }
+#team-results-status.offline, .result-lines .miss { color: var(--red); }
+.results-help, .result-summary p { color: var(--muted); }
+.results-help, .result-summary h2 + p { margin-top: 8px; }
+.team-results-page > .results-help {
+  border-top: 1px solid var(--border);
+  padding-top: 16px;
+  margin-top: 32px;
+}
+
+/* Keep the team identity and score together, with question and paper records below. */
+.result-summary, .result-numbers {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 16px 48px;
+}
+.result-summary {
+  justify-content: space-between;
+  padding-block: 24px;
+  border-block: 2px solid var(--nav);
+}
+.result-summary h2 { font-size: var(--title); }
+.result-summary h2:focus { outline: none; box-shadow: none; }
+.result-numbers { max-width: 100%; }
+.result-numbers strong {
+  display: block;
+  color: var(--nav);
+  font-size: 2.5rem;
+  line-height: 1.15;
+  overflow-wrap: anywhere;
+}
+.result-detail { margin-top: 32px; }
+.result-lines, .slip-totals {
+  list-style: none;
+  padding: 0;
+  margin: 16px 0 0;
+  font-size: var(--body);
+}
+.result-lines li, .slip-totals div {
+  display: flex;
+  justify-content: space-between;
+  gap: 16px;
+  border-bottom: 1px solid var(--border);
+  padding-block: 8px;
+}
+.result-lines b { flex-shrink: 0; }
+.result-lines span { text-align: right; }
+.slip-totals dd { margin: 0; font-weight: 700; }
+
+@media (max-width: 960px) {
+  .results-lookup, .result-detail { gap: 32px; }
+  .results-lookup h1 { font-size: 2.5rem; }
+}
+@media (max-width: 720px) {
+  .team-results-page { margin-block: 32px; }
+  .results-lookup, .result-detail { grid-template-columns: 1fr; }
+  .results-lookup { gap: 24px; }
+  .results-lookup h1, .result-numbers strong { font-size: var(--title); }
+  #team-results-status { margin-top: 24px; }
+  .result-summary { padding-block: 16px; }
+  .result-summary h2 { font-size: var(--subhead); }
+  .result-detail { margin-top: 24px; }
+  .result-lines li, .slip-totals div { gap: 8px; }
+}

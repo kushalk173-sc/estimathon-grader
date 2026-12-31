@@ -86,6 +86,8 @@ def main():
         try:
             public = new_page()
             expect(public.locator('#registration-form')).to_be_visible()
+            expect(public.locator('#registration-closed a')).to_have_attribute('href', '/team-results')
+            expect(public.locator('#registration-closed a')).to_be_visible()
             expect(public.locator('#registration-form input:not([type="hidden"])')).to_have_count(1)
             expect(public.locator('#team-name')).to_have_attribute('maxlength', '100')
             expect(public.locator('#register-team')).to_be_disabled()
@@ -104,8 +106,20 @@ def main():
             sign_in(admin, url, application.state.admin_code, 'Public registration organizer')
             admin.locator('.nav [data-view="setup"]').click()
             expect(admin.locator('#add-team-form')).to_be_visible()
-            expect(admin.locator('#self-registration-link')).to_have_value(url + '/register')
+            expect(admin.locator('#local-registration')).to_contain_text('only works on this device')
+            expect(admin.locator('#registration-qr')).to_have_count(0)
+            # Simulate the LAN launcher on an isolated loopback-only test server.
+            admin.evaluate('''() => {
+                const meta = document.createElement("meta");
+                meta.name = "registration-origin";
+                meta.content = "http://192.168.1.42:8000";
+                document.head.append(meta);
+            }''')
+            admin.locator('.nav [data-view="setup"]').click()
+            expect(admin.locator('#self-registration-link')).to_have_value('http://192.168.1.42:8000/register')
             expect(admin.locator('#registration-qr')).to_be_visible()
+            expect(admin.locator('#connection-info img')).to_be_visible()
+            expect(admin.locator('#connection-info .connection-url')).to_have_text('http://192.168.1.42:8000')
             toggle = admin.locator('[data-action="registration-toggle"]')
             expect(toggle).to_be_enabled(timeout=15000)
             expect(toggle).to_contain_text('Open registration')

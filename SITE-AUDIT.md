@@ -1,122 +1,143 @@
-# Estimathon interface audit
+# Estimathon design and interaction audit
 
-## Before the changes
+This review starts with [the first public version](https://github.com/kushalk173-sc/estimathon-grader/tree/9b2e2a3). Its [original audit](https://github.com/kushalk173-sc/estimathon-grader/blob/9b2e2a3/SITE-AUDIT.md) covers the earlier redesign. The findings below describe what was still visible or reproducible at that commit. All file references are relative to `app/static` unless indicated otherwise.
 
-The grading form and public results already work, with meaningful confirmation and recovery flows. The strongest template cues are the sales pitch at sign-in, an extra line of promotional text above each title, and repeated rounded panels. Accessibility risks include clipped scores, disappearing keyboard focus and several pages sharing a title.
+## What still needed work
 
-I checked the local app with a disposable practice contest in Edge at 320, 768 and 1440 CSS pixels wide. References below describe the original files under `app/static/` and the corresponding page, before editing. The public display also had a five-team phone test. The checks cover the application, including the organizer-only screen, entry-only mode and dialogs. The FastAPI schema is a developer interface.
-
-**Key** · Fix = observed problem. Partial = some coverage or a narrower defect. Clear = absent or already addressed. N/A = no such feature.
+In a disposable contest, choosing Team 52 replaced an unfinished Team 51 slip. A laptop could display a registration QR pointing to itself. A closed 60-team practice contest invited its organizer to open registration despite the 56-place limit. At 320 pixels, we measured 4 pixels of name space alongside a long team number and a 7,129-pixel setup page. The sign-in page still divided the room into two flat blocks. The first review missed the two developer interfaces.
 
 ### 30 visual and content checks
 
-| # | Check | Finding and reference |
+| # | Check | Baseline and location |
 |---|---|---|
-| 1 | Purple/blue gradients | Clear. Solid backgrounds throughout styles.css and register.css. |
-| 2 | Three feature cards | Clear. The desk has four statistics above its input (app.js 417–426), a separate hierarchy issue. |
-| 3 | Testimonials | Clear. No quotes on sign-in, signup or results. |
-| 4 | Sparkles | Clear. The icon set in app.js 9–30 has none. |
-| 5 | Reversal slogans | Clear. Sign-in has a different generic slogan (app.js 388). |
-| 6 | Gradient headings | Clear. Text uses solid fills (styles.css 3–4). |
-| 7 | Excess glass | Clear. The dialogs dim their backdrop, which serves focus. |
-| 8 | Decorative terminals | Clear. The sample line on sign-in describes a real entry format. |
-| 9 | Generic copy | Fix. Sign-in, sidebar, grading, queue, log, audit, setup and team results all use promotional introductions (app.js 388–396, 426, 455, 971, 1125 and workflow.js 125, 256). |
-| 10 | Stock component defaults | Clear. Custom HTML and CSS. |
-| 11 | Glowing orbs | Clear. Neither stylesheet has decorative lighting. |
-| 12 | Emoji headings | Clear. The symbols in the score tables convey results. |
-| 13 | Badges above headlines | Fix. The heading helper puts an eyebrow above every title (app.js 381–383). Signup repeats the contest name above its form (register.html 22–26). |
-| 14 | Excess dashes | Partial. Setup uses long dashes in rule labels (app.js 1125). A dash also denotes missing data on score tables. |
-| 15 | Icon overuse | Partial. No Lucide dependency. Inline glyphs repeat on every navigation item, empty state and sign-in link (app.js 378–396). |
-| 16 | Empty bento layouts | Clear. Setup sections hold real controls, though the repeated frames compete. |
-| 17 | Pricing tiers | N/A. This is an event tool. |
-| 18 | Scroll fades | Clear. No scroll animation in the app or registration scripts. |
-| 19 | Cursor effects | Clear. No pointer effects on any page. |
-| 20 | Dark contrast | Partial. No dark theme switch. Tiny, muted secondary text and compressed labels on the projector and desk need attention (styles.css 4, 114, 208). |
-| 21 | Inconsistent spacing | Fix. Desk, setup and registration mix many unrelated gaps and sizes (styles.css 4, 210–225 and register.css 4–9). |
-| 22 | Unclear actions | Fix. “View all” lacks a destination, the save button has a different accessible name, and fullscreen looks like an external link (app.js 258, 426, 878). |
-| 23 | No working demo | Partial. Setup already loads practice data. The sign-in example is static and inaccessible on small screens (app.js 388, 1125). |
-| 24 | Unsupported claims | Fix. The sidebar guarantees every slip is saved even though a request can be unconfirmed (app.js 272–287, 396). |
-| 25 | Excess form fields | Clear. Two staff fields, one signup field and one results lookup (app.js 388, register.html 30–36, workflow.js 256). |
-| 26 | Keyboard friction | Fix. Signup retry loses focus, score paging rebuilds focused controls, and the fullscreen shortcut also catches browser Find (register.js 135–183 and app.js 764, 830, 1602–1605). |
-| 27 | Broken embeds | N/A. QR images are generated by the app. |
-| 28 | Placeholder business info | Clear. The event uses its own branding and supplies no contact directory. |
-| 29 | Missing privacy policy | Fix. No policy route or link (app/main.py 753–763). |
-| 30 | Missing terms | Fix. No terms route or link (app/main.py 753–763). |
+| 1 | Purple and blue gradients | Clear. The public and staff palettes in common.css use flat ink colors. |
+| 2 | Three marketing cards | Clear. The desk statistics in app.js are live counts. |
+| 3 | Testimonials | Clear across public pages. |
+| 4 | Sparkle icons | Clear in the app.js icon set. |
+| 5 | Reversal slogans | Clear in sign-in and registration copy. |
+| 6 | Gradient titles | Clear in styles.css and register.css. |
+| 7 | Excessive glass | Clear. Only dialogs need separation from the task behind them. |
+| 8 | Decorative terminals | Clear. The one-line slip entry accepts real grades. |
+| 9 | Buzzwords | Clear in public copy. Setup and results still repeated explanatory text. |
+| 10 | Unmodified component defaults | No shadcn. The developer pages at /docs and /redoc did use unmodified framework layouts and remote assets. |
+| 11 | Light orbs | Clear in the page backgrounds. |
+| 12 | Emoji headings | Clear across all views. |
+| 13 | Badges above headings | Clear. Remaining labels in the log explain saved outcomes. |
+| 14 | Repeated em dashes | Clear in prose. A dash in the projector grid is a key for an ungraded question. |
+| 15 | Repeated library icons | Clear. The staff menu uses text and functional symbols. |
+| 16 | Empty tile layouts | Found in the audit view. A mostly blank team still received a large tile for every possible question. |
+| 17 | Generic price tiers | No pricing or checkout. |
+| 18 | Scroll fades | Clear in all three original page stylesheets. |
+| 19 | Cursor effects | Clear in app.js, workflow.js and register.js. |
+| 20 | Dark display contrast | The projector uses light text and a dark ground. Small text and cut-off names still affected readability. |
+| 21 | Inconsistent spacing | Found across registration, team lookup, busy mobile tables, setup and the separate information header. |
+| 22 | Vague or misleading actions | Found in empty paper intake and full registration. Both offered actions that could not deliver the stated result. |
+| 23 | No usable demo | The interactive practice interval works. The phone page had no direct route to the example below the form. |
+| 24 | Unproven claims | Found in registration recovery and the full-capacity organizer confirmation. A stale or unavailable receipt needs an explicit warning. |
+| 25 | Excess inputs | Clear. Team sign-up needs only a name. Staff sign-in needs a name and code. |
+| 26 | Keyboard and focus | Found in team lookup, edit and clarification dialogs, the projector rows and setup. |
+| 27 | Third-party embeds | Found in FastAPI’s /docs and /redoc. The default script and stylesheet URLs require internet access. |
+| 28 | Placeholder contact information | Clear. The grading desk is the point of contact in /privacy and /terms. |
+| 29 | Missing privacy policy | Already at /privacy with storage, public records and retention information. |
+| 30 | Missing terms | Already at /terms with participation and staff responsibilities. |
 
 ### 20 functional checks
 
-| # | Check | Finding and reference |
+| # | Check | Baseline and correction |
 |---|---|---|
-| 1 | Horizontal scrolling | Fix. At 320px the navigation exceeds its box by 412px, recent slips by 233px, log by 668px and audit by 1,487px. Audit still overflows by 639px at 1440px. |
-| 2 | Broken links | Partial. The [official rules](https://estimathon.com/how-to-play) open. The skip link targets a missing main region during loading and connection failure (index.html 14–15, app.js 1626). |
-| 3 | Mobile menu | Fix. Staff navigation is a sideways strip (styles.css 8). |
-| 4 | Favicon | Partial. Two duplicated inline A icons (index.html 9, register.html 10). |
-| 5 | Titles | Fix. Sign-in, six staff views, results and projector all show the same generic title. Registration sets its own. |
-| 6 | Descriptions | Fix. The grading description also serves the projector and lookup (index.html 7). |
-| 7 | Footer links | Fix. Signup has plain text, the sidebar has a projector link and other screens lack policy links (register.html 64, app.js 396). |
-| 8 | Custom 404 | Fix. Unknown browser routes receive JSON (app/main.py 305–311). |
-| 9 | Copyright year | Fix. Missing from the public footer (register.html 64). |
-| 10 | Image weight | Fix. Registration and setup load 310 KB and 34 KB print assets for small logos (register.html 17–21, app.js 1125). |
-| 11 | Broken controls | Fix. Projector paging can clip, failed QR images disappear silently, and setup repeats reset (app.js 878–902, 1125). |
-| 12 | Success messages | Partial. Keep entry readback, receipts and toasts (app.js 320, 437 and register.html 48). Check downloads and clipboard feedback. |
-| 13 | Error messages | Partial. Existing alerts need field associations. Signup can still appear open when offline (register.js 74–97). |
-| 14 | Placeholder text | Fix. Sign-in, slip fields and search use disappearing examples or prompts (app.js 258, 388, 426, 455, 971 and workflow.js 125). |
-| 15 | Unused navigation | Partial. All staff sections have jobs, but the desk duplicates the queue link and signup is missing from the public entry point. |
-| 16 | Mobile overflow | Fix. A five-team projector table is 428px wide in 296px at 320px, with zero-width questions. See app.js 720–744. |
-| 17 | Clickable logo | Fix. Sign-in, sidebar, lookup, signup and projector use inert marks (app.js 388, 396, 878, workflow.js 256, register.html 17). |
-| 18 | Phone links | N/A. No event telephone number supplied on any page. |
-| 19 | Email links | N/A. No public event email supplied on any page. |
-| 20 | Every page on mobile | Fix. At 320px the entry field starts about 984px down. Results and signup fit but repeat instructions. Setup, log, audit, queue and both boards need compact layouts. |
+| 1 | Horizontal scroll | Fixed a 640px round layout at 320px in the long-title and long-score case. Tables reflow and exceptionally tall rankings can scroll vertically. |
+| 2 | Broken links | Fixed the loopback QR in setup and on the projector. Use the configured event origin, LAN address or an explicit local-only explanation. |
+| 3 | Mobile navigation | Registration duplicated the menu and the information pages lacked it. public.js now supplies one disclosure, with keyboard dismissal. |
+| 4 | Favicon | Event pages had one. The API views now use the same local mark. |
+| 5 | Titles | The staff preview shared the public board title. It now has a distinct preview title. Team results name the selected team. |
+| 6 | Descriptions | Retained public and staff descriptions. Added the missing developer page descriptions in app/pages.py. |
+| 7 | Footer links | Public layouts now share Privacy and Terms. On a projector these links stay in the menu to preserve row height. |
+| 8 | Error page | Preserved the HTTP 404 and recovery links. Added the shared navigation. Missing API resources still report JSON errors. |
+| 9 | Copyright | Preserved the dynamic year with a server-rendered fallback on information pages. |
+| 10 | Images | Kept the two compressed event marks. The wide desk is about 148 KiB and smaller screens use separate WebP crops. |
+| 11 | Broken actions | Guarded draft replacement and full sign-up. Disabled empty claims. Corrected repeated lookup and unavailable clock states. |
+| 12 | Success | Save feedback follows acknowledgment. Sign-up offers a direct route from the assigned number to results. |
+| 13 | Errors | Name conflicts stay beside the field. Team-number syntax, missing teams and lost connections have distinct messages. |
+| 14 | Placeholder text | Forms already used labels. Kept real examples outside the fields. |
+| 15 | Unused navigation | The shared public menu leaves out the current destination. The staff selector only lists authorized views. |
+| 16 | Mobile overflow | Fixed the tight team ID column, log rows, setup controls and dialogs. Tested 301-digit totals and long names. |
+| 17 | Clickable logos | Both public marks return home. Staff return to grading and the projector keeps its separate return link. |
+| 18 | Phone link | No public phone number is supplied. |
+| 19 | Email link | No public email address is supplied. |
+| 20 | Mobile layout | The queue filter moved from y=1294 to 551 in a 320px rehearsal. At 390×460 the results score moved from y=516 to 405. Setup now jumps directly to the selected heading. |
 
-## Implementation order
+## How the fixes fit the contest
 
-1. **Critical** · Repair navigation, metadata, contact-independent policy pages, missing-page behavior, table reflow, keyboard handling, feedback and image delivery. A volunteer must be able to reach every action and read every score.
-2. **Refinement** · Move entry, team number and results before secondary information. Use an 8px spacing unit, four reading sizes, warm paper, dark blue ink and a restrained red-orange accent drawn from the supplied marks. The physical grading slip provides the visual reference.
-3. **Polish** · Replace redundant icons and promotional labels with specific verbs. Limit transitions to actions and status changes and respect reduced motion. Exercise the changed flows on practice data.
+### 1. Function before layout
 
-## What changed and why
+- The picker reads the ID, slip number and unsaved values before replacing an entry because even an unfinished slip can represent paper already handed in.
+- Rules stay in memory across staff views, with a discard action and a check against the latest loaded settings, because operators switch to the clock and back while editing.
+- Exact number matching distinguishes Team 1 from Team 11. Free text still finds team names and graders.
+- The roster and registration controls explain the difference between an imported roster and available sign-up places. The 60-team rehearsal stays intact.
+- Registration recovery distinguishes a pending request from a saved number. Closed or full events point to results unless someone is already typing.
+- Team lookup requires a positive whole number before it polls for that team. Clearing a selection removes the previous score from a shared screen.
+- The public registration link contains no staff code. Only the LAN launcher can supply a network address to a loopback client. A laptop with several network adapters may still need the organizer to open the correct Wi-Fi address.
+- A real server response drives the clock’s ready state. Polls preserve focus, result rows and an unchanged clock.
+- [FastAPI’s self-hosting guide](https://fastapi.tiangolo.com/how-to/custom-docs-ui-assets/) informed the local Swagger UI and ReDoc assets. The browser blocks ReDoc’s optional remote logo on the reference page, leaving its text attribution and documentation available offline.
 
-### 1. Working paths
+### 2. Reading order, spacing and typography
 
-- Each entry point gets its own title and description so a volunteer can distinguish the grader tab from the public display.
-- The compact menu replaces the offscreen navigation strip, opens by keyboard and returns focus on Escape.
-- The home marks, footer links and custom missing-page links give visitors a way back even if they arrive through an old QR code.
-- The projector puts secondary links and the current-year credit in its menu to preserve the space needed for the clock and standings.
-- The privacy policy and participation terms describe this application's registration, public results, local storage, corrections and organizer-managed backups in plain language.
-- The event has no supplied public phone or email, so the information pages direct questions to the organizer at the grading desk.
-- Resized WebP marks keep the combined web download under 40 KB while the original PNGs preserve fine detail on the printed slips.
-- Search and entry examples stay visible as users type, which lets a grader verify the order of the five numbers before pressing Enter.
-- A persistent receipt, retry controls, field-specific feedback and focus restoration help volunteers distinguish a confirmed save from an uncertain one.
+- [Estimathon’s official play instructions](https://estimathon.com/how-to-play) informed the sequence of team, question and interval. The practice problem uses 10,080 minutes per week and a visible whole-number ratio. Custom scoring rules and stored contest records are unchanged.
+- Sign-in starts with staff identity. The separate practice controls cannot write to a contest, and a small-screen jump reaches them directly.
+- The registration receipt puts the assigned number first. A printed rule and perforated divider separate that identifier from the instructions a team needs when collecting slips.
+- A team’s current rank and score precede question outcomes and processing details because a player is usually checking one result.
+- On the projector, clock and totals have priority over secondary labels. Underlined IDs link to unabridged team results in a separate tab so the event display stays open.
+- The grading desk keeps entry and saved bounds together for comparison with the paper. The quieter right column holds counts and the team lookup, which moves above recent slips on a phone.
+- The queue pairs its waiting count with the claim action. Its guide and scanner stay within disclosure controls so manual intake is visible first.
+- The log keeps intervals together on narrow screens, while the audit prints answered questions in rows and compresses empty ones into a single wrapping list per team.
+- Setup offers a keyboard-operable section selector because a round clock should be reachable even when the answer key has 100 entries.
+- Edit, clarification and reset dialogs retain the contest underneath a dimmed backdrop so a grader can return to the correct row. Confirmation and correction fields stay labeled.
+- Privacy, terms and the missing-page view use a readable single column and ordinary links to support scanning and recovery even without scripts.
+- A shared masthead and a right-aligned menu connect public pages. Staff see their role-specific workspace, and the projector reserves its screen height for results.
+- Eight-pixel increments organize sections, columns and vertical rhythm. Four-pixel optical adjustments, 44px targets and proportional screen gutters keep labels and controls aligned.
+- The working scale is 14, 16, 20 and 32px at default zoom. Georgia marks section titles, familiar sans-serif labels stay legible, and fixed-width figures align handwritten bounds transcribed from paper. The sign-in heading, receipt number and resizable projection are deliberate display-size exceptions.
+- [The U.S. Web Design System table patterns](https://designsystem.digital.gov/components/table/) informed narrow rows with their labels preserved. [W3C reflow guidance](https://www.w3.org/WAI/WCAG22/Understanding/reflow.html) informed the 320px tests.
 
-### 2. Hierarchy, spacing and type
+### 3. Materials and visual direction
 
-- The warm background and dark blue rules echo printed answer sheets and make the white input areas easy to locate.
-- A single blue field fills the practice side of sign-in, giving the example the scale and contrast of a paper slip on a desk.
-- The practice sheet has one offset shadow, an angled edge and a dashed divider to distinguish it from the straight, live sign-in form.
-- The interval brackets and answer dot in the favicon repeat the number line on the practice slip, so the mark depicts what the grader actually checks.
-- The red-orange dot marks the true value, while the bracket and written verdict show whether the submitted bounds contain it.
-- An 8px rhythm sets the gaps between related controls and separates larger sections in multiples of that unit, with smaller adjustments for borders and text alignment.
-- Georgia distinguishes a page title from its controls, Arial keeps form labels compact, and fixed-width or tabular digits make adjacent scores easier to compare.
-- The usual reading sizes are 14, 16, 20 and 32px, with larger display type reserved for primary headings, the receipt, active numbers and distance viewing.
-- Thin rules group related event records without putting a rounded frame around each number.
-- The desk puts input and the most recent confirmation together, with totals, help and recent history available outside entry-only mode.
-- The paper queue leads with workload and assignment status because the next physical handoff depends on them.
-- The log uses columns on wide screens and repeats field names next to their values on phones so actions stay with the correct team.
-- The audit groups questions under each team and wraps complete cells so the interval, slip number and ratio stay together.
-- Setup groups roster and answer work separately from the clock, invitations and printing, with a single confirmation-protected reset.
-- The registration receipt gives the team number the most space because it determines which paper bundle to collect.
-- Team lookup puts rank and total before question details, and separates checked-in paper from graded slips because the two counts may differ.
-- The projector uses stable columns, alternating rows and explicit symbols so people can follow their rank and read exact totals from a distance.
+- The existing ink navy and warm paper anchored the palette before composition. Rust marks the answer position. Green and red verdicts always have words alongside color.
+- [Design Reviewed’s Otl Aicher archive](https://designreviewed.com/designer/otl-aicher/) and [Munich ticket coding](https://www.olympic-museum.de/ticket/olympic-games-tickets-1972.php) suggested using rules and short number groups to distinguish information on an event slip.
+- [Art of the Title’s interview about object-based credits](https://www.artofthetitle.com/title/napoleon-dynamite/) prompted the choice to introduce the work through familiar objects. The full-width desktop scene uses an original generated still life of graph paper, a cloth ledger, a wire clip and a pencil.
+- Paper grain, irregular page edges, fabric texture and contact shadows provide depth. One high left window lights the desk. A fixed overhead camera keeps the form readable while the adjacent practice slip rests at the angle of the ledger.
+- The phone composition uses two crops of the same surface to keep controls clear of the book spine. The text, marks, interactive interval, answer and verdict are separate DOM elements.
+- Only a modal needs optical separation from the surface behind it. The translucent backdrop has a solid dimming fallback. No fog, bloom, animated reflections or repeated stock motifs compete with numbers.
+- [Book of Shapes](https://bookofshapes.com/) was a reference for spacing and repetition. The physical graph ruling serves that purpose without adding a decorative pattern to every page.
+- [Bencho](https://bencho.dev/), [BoardUI](https://www.boardui.com/) and [Transitions](https://transitions.dev/) were interaction references. A native input, disclosure or table covers each task without a runtime component service.
 
-### 3. Controls and motion
+### 4. Motion and sound decisions
 
-- Text labels replace repeated decorative glyphs, with action icons retained where space is scarce or the action opens another view.
-- Green and rust each accompany text or a symbol so a correct interval, a miss and an unanswered question remain distinguishable without color.
-- The practice slip recomputes the standard whole-number ratio in the browser so the example responds without submitting contest data.
-- The sign-in arrow moves on hover, the receipt check draws on confirmation and the projector menu opens from its trigger to identify what just changed.
-- A toast enters more slowly than it leaves so a volunteer can spot a new message and return quickly to the next slip.
-- Reduced-motion settings suppress transitions, and no sound or scroll effects compete with the live event.
+[W3C guidance on reduced motion](https://www.w3.org/WAI/WCAG22/Understanding/animation-from-interactions.html) and [status messages](https://www.w3.org/WAI/WCAG22/Understanding/status-messages.html) informed the reduced-motion override and the decision to animate confirmed actions only. [Disclosure navigation](https://www.w3.org/WAI/ARIA/apg/patterns/disclosure/examples/disclosure-navigation/) informed menu expansion and Escape handling.
 
-### Verification
+| # | Effect | Decision |
+|---|---|---|
+| 1 | Cursor tilt and glare | Omit. Moving the bounds while someone enters them would make alignment harder. |
+| 2 | Staggered digits | Omit. A team number and an exact total need to appear as one value. |
+| 3 | Blurred text swaps | Omit. A paused clock needs an immediately readable label. |
+| 4 | Button confetti | Omit. A save may also record a missed answer. |
+| 5 | Liquid plus | Omit. Intake actions name the task in words. |
+| 6 | Animated icon handoff | Omit. Stable labels prevent confusion between starting and ending the round. |
+| 7 | Check with adjacent lift | Use on receipts and a confirmed grade. A drawn check and small neighboring lift distinguish the new record. |
+| 8 | Avatar spring | Omit. No player portraits are collected. |
+| 9 | Card stack shake | Omit. The practice paper is an editable form. |
+| 10 | Error shake | A single short displacement marks a failed sign-in or entry while keeping the actual message readable. |
+| 11 | Dissolving input | Omit. Draft text stays intact through an uncertain save. |
+| 12 | Skeleton cross-fade | Omit. A connection message explains why the clock or score is unavailable. |
+| 13 | Staggered line reveal | Omit. Staff need every instruction at the moment they start. |
+| 14 | Shimmer text | Omit. No decorative loading cycle competes with the clock. |
+| 15 | Organic shimmer | Omit. A steady text label signals connection state. |
+| 16 | Menu growth | Public and staff links open from the button edge and collapse on Escape. |
+| 17 | Toast timing | The message enters in 180ms and leaves in 100ms. It moves clear of keyboard focus and does not catch pointer input. |
+| 18 | Like particles | Omit. The app has no social reactions. |
+| 19 | Learn-more arrow | No promotional link is needed. The desk arrow advances slightly to indicate entry. |
+| 20 | Drawn checkboxes | Checks trace the two strokes as a paper option is selected. Forced-colors mode retains the system checkbox. |
 
-Run the tests in [the repository guide](README.md) and the additional responsive navigation checks with `python scripts/site_check.py`. The checks use disposable contests. They cover the interactive sample, working local links, keyboard menu behavior, distinct titles, mobile reflow and API error contracts. Projector rehearsals also exercise extreme totals and manual question pages. A very long score can use extra vertical space on a small phone to preserve every digit.
+The optional 120ms stamp sound uses filtered noise with a quieter return impact. It is off at sign-in, plays only after a confirmed grade and never replaces the written result. A user can enable it from the full grading workspace when comparing paper without looking up.
+
+## How to verify
+
+Use a disposable contest and the commands in [the browser workflow](.github/workflows/tests.yml). The new desk and registration rehearsals cover interrupted work, team search, sign-up capacity, lookup errors and mobile focus. Projector tests cover row stability, unusually long scores, QR failure and keyboard links. The site check covers the shared menu, public links, exact practice verdicts, reduced motion, the opt-in sound and both API views. Additional axe-core checks sampled rendered pages. Automated checks cannot establish full accessibility or replace a venue rehearsal.

@@ -18,6 +18,8 @@ Only staff need a code. Team names and scores appear on public screens, so ask p
 
 For a hosted event, follow the [deployment guide](DEPLOYMENT.md). Keep the contest database, staff codes, backups and private workbooks outside the public repository.
 
+The [page-by-page audit](SITE-AUDIT.md) explains the design and the browser checks. The offline API console lives at `/docs` and the reference at `/redoc`. Console actions use the current contest. Reinstall the requirements when upgrading an older local checkout to get the bundled documentation assets.
+
 ## Start the app
 
 Install Python 3.11 or later. For a first run on Windows, open PowerShell in this folder and use the following commands.
@@ -41,6 +43,10 @@ For a rehearsal with no existing grades, import [the sample workbook](samples/de
 Imports can replace teams and answers before grading or paper intake begins. Back up any setup you need to preserve. After entries or queue history exist, export and back up the contest before using **Reset contest** to start over.
 
 ## Enter slips quickly
+
+Use **Find a team by name** to fill in the team number. Picking the same team preserves your entry. Changing teams asks before discarding a partial slip. In the full workspace, enable **Play a stamp sound after saving a slip** for a short confirmation when the desk receives a successful save. Sound starts off at each sign-in.
+
+Search the log or queue for `Team 1`, `Slip 4` or `Q7` to match those numbers exactly. A plain integer means a team number. The setup page’s **Jump to** selector goes directly to the clock, invitations, rules or paper tools. Unsaved rule edits stay in this tab while switching views and clear on reload, sign-out or a contest change.
 
 Graders start in **Entry only** mode with the entry form, last saved grade, errors, connection status and undo together. Choose **Workspace** for the queue, submission log and other tools. Organizers start in the workspace and can also choose **Entry only**.
 

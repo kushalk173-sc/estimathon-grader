@@ -45,16 +45,37 @@ def main():
             page.set_viewport_size({"width": width, "height": 844})
             for path in ("/", "/register", "/team-results", "/privacy", "/terms", "/unknown"):
                 page.goto(url + path)
-                if path in ("/", "/team-results"):
-                    check_menu(page, "#contest-menu")
+                check_menu(page, "#contest-menu")
                 check_layout(page)
                 paths.update(page.locator("a[href^='/']").evaluate_all("els => els.map(el => el.pathname)"))
+        for path,selector in [("/docs",".opblock-summary"),("/redoc","#reference .redoc-wrap")]:
+            page.goto(url+path)
+            expect(page.locator(selector).first).to_be_visible()
+            for width in (320,768,1440):
+                page.set_viewport_size({"width": width, "height": 844})
+                assert page.evaluate("document.documentElement.scrollWidth <= innerWidth"), (path,width)
         assert not writes, writes
         assert all(api.get(path).status_code == 200 for path in paths)
         sign_in(page, url, app.state.admin_code)
+        # Only a successful save triggers the optional tactile feedback.
+        page.locator(".desk-instructions summary").click()
+        expect(page.locator("#stamp-sound")).not_to_be_checked()
+        page.evaluate("""() => {
+          window.stamps=0;
+          const play=AudioBufferSourceNode.prototype.start;
+          AudioBufferSourceNode.prototype.start=function(...args) {
+            window.stamps++;
+            return play.apply(this,args);
+          };
+        }""")
+        page.locator("#stamp-sound").check()
+        page.wait_for_function("stampAudio?.state==='running'")
         page.fill("#slip-line", "51 1 1 10 120")
         page.press("#slip-line", "Enter")
         expect(page.locator("#readback")).to_contain_text("Good interval")
+        assert page.evaluate("window.stamps") == 1
+        assert page.locator(".saved-label").evaluate("el=>el.getAnimations({subtree:true}).length") == 0
+        page.locator("#stamp-sound").uncheck()
         for width in (320, 768, 1025, 1440):
             page.set_viewport_size({"width": width, "height": 900})
             titles = set()

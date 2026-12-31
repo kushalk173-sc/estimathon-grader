@@ -294,13 +294,29 @@ def check_small_screen(browser, url, width, height, count, report):
         page.goto(url + "/scoreboard")
         expect(page.locator(".round-table")).to_be_visible()
         result["initial_fit"] = fit_details(page)
+        team = page.locator(".board-team-link").first
+        expect(team).to_have_attribute("href", "/team-results?team_id=1")
+        expect(team).to_have_attribute("rel", "noopener")
+        team.focus()
+        page.evaluate("""() => {
+          window.firstTeam = document.querySelector('.board-team-link');
+          window.clockChanges = 0;
+          new MutationObserver(() => window.clockChanges++)
+            .observe(document.querySelector('#projector-clock'), {childList: true});
+        }""")
+        pump(page, controller)
+        expect(team).to_be_focused()
+        assert page.evaluate("window.firstTeam.isConnected && !window.clockChanges")
         assert page.locator(".round-question").first.bounding_box()["width"] >= 20
         assert page.locator(".round-graded").first.bounding_box()["width"] >= 40
         if width <= 390:
+            page.locator("#skip-scores").press("Enter")
+            expect(page.locator("#projector-round-footer button").first).to_be_focused()
             next_question = page.get_by_role("button", name="Next questions")
             first_label = page.locator("#round-question-label").inner_text()
             next_question.press("Enter")
             expect(page.locator("#round-question-label")).not_to_have_text(first_label)
+            expect(page.locator("#board-range")).to_contain_text(page.locator("#round-question-label").inner_text())
             pump(page, controller)
             expect(next_question).to_be_focused()
             page.keyboard.press("Shift+ArrowLeft")

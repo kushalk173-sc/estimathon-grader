@@ -3,18 +3,6 @@
 (() => {
   const $ = selector => document.querySelector(selector);
   const storageKey = 'estimathon.registration';
-  $('#copyright-year').textContent = new Date().getFullYear();
-  const menu = $('#contest-menu');
-  menu.hidden = false;
-  menu.addEventListener('click', () => {
-    menu.setAttribute('aria-expanded', String(menu.getAttribute('aria-expanded') !== 'true'));
-  });
-  $('.registration-header').addEventListener('keydown', event => {
-    if (event.key === 'Escape' && menu.getAttribute('aria-expanded') === 'true') {
-      menu.setAttribute('aria-expanded', 'false');
-      menu.focus();
-    }
-  });
   let status = null;
   let connected = false;
   let busy = false;
@@ -78,7 +66,7 @@
     const canRegister = status && connected && status.open && status.remaining > 0 && !storageError;
     const dialog = $('#another-team-dialog');
     const hadFocus = $('#registration-main').contains(document.activeElement) || dialog.open;
-    if (!receipt && dialog.open) dialog.close();
+    if ((!receipt || !connected) && dialog.open) dialog.close();
     $('#registration-entry').hidden = receipt || pending || stale;
     $('#pending-recovery').hidden = !pending;
     $('#registration-receipt').hidden = !receipt;
@@ -90,7 +78,7 @@
     $('#retry-registration').disabled = busy || storageError;
     setText($('#retry-registration'), busy ? 'Checking…' : 'Check registration');
     $('#start-new-registration').disabled = busy || !connected || storageError;
-    $('#register-another').disabled = busy || storageError;
+    $('#register-another').disabled = busy || storageError || !connected;
     const statusLine = $('#registration-status');
     const offline = statusChecked && !connected;
     const title = receipt ? 'Your team number' : stale ? 'Contest changed' : pending ? 'Check registration' : 'Team registration';
@@ -100,6 +88,15 @@
     setText($('#contest-name'), contestName);
     $('#contest-name').hidden = !status;
     statusLine.hidden = offline;
+    // Show a useful next step at capacity. Keep a drafted name visible if sign-up
+    // closes while a team is typing or checking a submission.
+    const unavailable = status && !offline && (!status.open || status.remaining <= 0)
+      && !busy && !errorMessage && !storageError && !$('#team-name').value;
+    $('#registration-closed').hidden = !unavailable;
+    $('#signup-instructions').hidden = Boolean(unavailable);
+    for (const field of document.querySelectorAll('#registration-form > :is(label,input,button,.field-help)')) {
+      field.hidden = Boolean(unavailable);
+    }
     if (status && !offline) {
       statusLine.classList.toggle('is-open', status.open && status.remaining > 0);
       if (status.remaining <= 0) {
@@ -111,10 +108,13 @@
       }
     }
     $('#connection-note').hidden = !offline;
-    setText($('#connection-note'), receipt ? 'You’re offline. Your saved team number is shown below.' : 'We can’t reach registration right now. Check your connection. We’ll try again shortly.');
+    setText($('#connection-note'), receipt ? 'Offline. This number was saved on this device. Check with an organizer before collecting slips.' : 'Registration is offline. We’ll reconnect automatically.');
     const message = storageError && !errorMessage ? 'This browser can’t restore your saved registration. Please ask an organizer for help.' : errorMessage;
-    $('#registration-error').hidden = !message;
-    setText($('#registration-error'), message);
+    const error = $('#registration-entry').hidden ? $('#registration-save-error') : $('#registration-error');
+    for (const area of [$('#registration-save-error'), $('#registration-error')]) {
+      area.hidden = !message || area !== error;
+      setText(area, area === error ? message : '');
+    }
     if (pending) {
       setText($('#pending-title'), busy ? 'Checking registration' : 'Check your registration');
       setText($('#pending-name'), record.pending.name);
@@ -123,14 +123,17 @@
     if (receipt) {
       setText($('#team-number'), `Team ${record.receipt.team.id}`);
       setText($('#receipt-name'), record.receipt.team.name);
-      $('#receipt-note').hidden = storageError;
+      setText($('#receipt-state'), connected ? `Registered for ${contestName}` : 'Saved registration');
+      $('#receipt-note').hidden = storageError || !connected;
+      $('#receipt-results').hidden = !connected;
+      $('#receipt-results').href = `/team-results?team_id=${record.receipt.team.id}`;
     }
     if (stale) {
       setText($('#stale-message'), record.receipt ? `Team ${record.receipt.team.id} (${record.receipt.team.name}) was registered for an earlier contest. Check with the organizers before registering again.` : 'Your unfinished registration belongs to an earlier contest. It will not be submitted to this contest. Check with the organizers before continuing.');
     }
     // Only move focus on a state change that removed the active control.
     if (hadFocus && (document.activeElement === document.body || document.activeElement.closest('[hidden], :disabled'))) {
-      if (storageError) $('#registration-error').focus();
+      if (storageError) error.focus();
       else if (!$('#registration-entry').hidden) focusEntry();
       else $('.slip:not([hidden])').focus();
     }
@@ -225,12 +228,14 @@
     if (!storageError && errorMessage) { invalidName = false; errorMessage = ''; render(); }
   });
   function focusEntry() {
-    if (!$('#team-name').disabled) $('#team-name').focus();
-    else if (!$('#registration-status').hidden) $('#registration-status').focus();
+    if (!$('#team-name').disabled) {
+      $('#team-name').focus();
+      if (invalidName) $('#registration-error').scrollIntoView({block:'nearest'});
+    } else if (!$('#registration-status').hidden) $('#registration-status').focus();
   }
   $('#retry-registration').addEventListener('click', savePending);
   $('#register-another').addEventListener('click', () => {
-    if (busy || !record.receipt || isStale()) return;
+    if (busy || !connected || !record.receipt || isStale()) return;
     $('#another-team-number').textContent = `Team ${record.receipt.team.id} · ${record.receipt.team.name}`;
     $('#another-team-dialog').showModal();
     $('#cancel-another').focus();

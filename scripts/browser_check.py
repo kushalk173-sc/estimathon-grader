@@ -489,7 +489,8 @@ def main():
             assert page.locator("#audit-content .audit-none").count() == 12, "Unanswered questions must show blank, not a miss interval"
 
             page.locator('[data-view="setup"]').first.click()
-            expect(page.locator("#connection-info img")).to_be_visible()
+            expect(page.locator("#connection-intro")).to_contain_text("this computer")
+            expect(page.locator("#connection-info img")).to_have_count(0)
             with page.expect_download() as download:
                 page.locator('[data-action="export"]').first.click()
             download.value.save_as(OUT / "browser-export.xlsx")

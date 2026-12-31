@@ -22,7 +22,7 @@ textarea { min-height: 104px; resize: vertical }
 .check-label { display: flex; gap: 16px; align-items: flex-start; cursor: pointer; padding-block: 8px }
 .check-label small { font-weight: normal; margin-top: 4px }
 input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-color: var(--nav); cursor: pointer }
-.btn, #contest-links a, .entry-mode-switch button {
+.btn, .entry-mode-switch button {
   display: inline-flex; justify-content: center; align-items: center;
   gap: 8px; padding: 8px 16px; min-height: 44px; max-width: 100%; border-radius: var(--radius);
   font-size: var(--small); font-weight: 700; line-height: 1.3; text-decoration: none;
@@ -31,7 +31,7 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 }
 .btn-small { padding: 8px 12px }
 .btn-icon { width: 44px; padding: 0 }
-.btn-ghost, #contest-links a { background: transparent; border: 0 }
+.btn-ghost { background: transparent; border: 0 }
 .btn-primary, .entry-mode-switch button[aria-pressed="true"] { background: var(--nav); border-color: var(--nav); color: white }
 .btn-danger { color: var(--red); border-color: var(--red) }
 .btn:hover:not(:disabled), .entry-mode-switch button[aria-pressed="false"]:hover { color: var(--nav); background: #e2ebf5 }
@@ -39,45 +39,48 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 .btn-danger:hover:not(:disabled) { background: var(--red-bg); color: var(--red) }
 .btn:disabled { background: #edf0f4; border-color: var(--border); color: var(--muted) }
 .btn svg, .nav-link svg, .notice svg { width: 18px; height: 18px; stroke: currentColor; stroke-width: 1.8; fill: none; flex: none; stroke-linejoin: round; stroke-linecap: round }
-.actions, .form-footer, .table-actions, .queue-tabs, .paper-shortcuts, .inline-form, .team-register-row, .audit-legend { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
+.actions, .form-footer, .table-actions, .queue-tabs, .paper-shortcuts, .inline-form, .team-register-row { display: flex; align-items: center; gap: 8px; flex-wrap: wrap }
 .form-footer { justify-content: space-between; margin-top: 24px }
 .form-footer small { flex: 1 1 160px }
 .inline-form input, .team-register-row input { flex: 1 1 144px }
 .form-grid { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
 .full { grid-column: 1 / -1 }
-#contest-links { display: flex; gap: 24px; align-items: center }
-#contest-links a { padding-inline: 0 }
-#contest-links a:hover { color: var(--accent); text-decoration: underline }
-#contest-menu, #menu-toggle { display: none }
+#menu-toggle { display: none }
 
 /* The sign-in example is a working interval on a ruled, numbered slip. */
-.login-layout { flex: 1; display: grid; grid-template-columns: repeat(2,minmax(0,1fr)) }
-.sign-in { width: min(400px, 100% - var(--gutter) * 2); margin: auto; padding-block: 64px }
-.sign-in h1 { font-size: clamp(2.5rem, 4.3vw, 4.5rem); margin-bottom: 16px }
-.sign-in p { color: var(--muted) }
+.login-layout {
+  flex: 1; display: grid; grid-template-columns: 46% 54%;
+  background: var(--bg) url("/static/branding/desk.webp") center / cover no-repeat;
+}
+.sign-in { width: min(376px, 100% - var(--gutter) * 2); margin: auto; padding-block: 56px }
+.sign-in h1 { font-size: clamp(2.5rem, 4vw, 4rem); margin-bottom: 16px; letter-spacing: -.04em }
+.sign-in p { color: #404f60 }
 #login-form { display: grid; gap: 24px; margin: 32px 0 16px }
-#login-form input { min-height: 56px }
+#login-form input { min-height: 56px; background: #fffefa; border-color: #6c716f }
 #login-form .btn { min-height: 56px; font-size: var(--body); justify-content: space-between; padding-inline: 24px }
 #login-form svg { width: 24px; height: 24px; transition: transform .16s ease }
 #login-form button:hover svg { transform: translateX(4px) }
+.practice-jump { display: none }
 .practice {
-  display: grid; justify-items: center; align-content: center; gap: 40px;
-  background: var(--nav); padding: 64px var(--gutter);
+  display: grid; grid-template-columns: minmax(0,1fr); justify-items: center; align-content: center;
+  padding: 64px clamp(64px,8vw,168px) 64px clamp(48px,6vw,144px);
 }
 .practice-paper {
-  width: min(440px,100%); padding: 32px; background: var(--bg); color: var(--nav);
-  box-shadow: 0 12px 24px #04162e40, 3px 5px 0 #e4e0d4;
-  transform: rotate(-3deg); font-variant-numeric: tabular-nums;
+  width: min(432px,100%); padding: 32px; background: #fffcf3 url("/static/branding/paper.webp") center / cover;
+  background-blend-mode: soft-light; color: var(--nav);
+  box-shadow: 1px 2px 1px #ded5c5, 2px 4px 0 #f3e9db, 4px 7px 0 #ddd5c6, 8px 16px 16px #060e1b69;
+  transform: rotate(3deg); font-variant-numeric: tabular-nums;
 }
+
 .practice-heading, .practice-row, .practice-result { display: flex; gap: 8px; justify-content: space-between; align-items: baseline; flex-wrap: wrap }
 .practice-heading { padding-bottom: 16px; border-bottom: 2px solid }
 .practice-heading h2 { font: italic var(--title)/1.1 var(--serif) }
 .practice-heading span { color: var(--accent); font: bold var(--subhead) var(--mono) }
 .practice-row { padding-block: 8px; border-bottom: 1px solid var(--border); font-size: var(--small) }
 .practice-row b, .practice-result b { margin-left: 8px; font: bold var(--subhead) var(--mono) }
-.practice-paper p { margin-block: 24px; font-size: var(--subhead) }
+.practice-paper .practice-question { margin-block: 24px; font-size: var(--subhead) }
 .practice-bounds { display: grid; grid-template-columns: repeat(2,minmax(0,1fr)); gap: 16px }
-.practice-bounds input[type=number] { font: bold 1.5rem var(--mono); background: transparent; border: 0; border-radius: 0; border-bottom: 2px solid; padding-inline: 0; color: var(--nav) }
+.practice-bounds input[type=number] { font: bold var(--subhead) var(--mono); background: transparent; border: 0; border-radius: 0; border-bottom: 2px solid; padding-inline: 0; color: var(--nav) }
 .practice-bounds label { margin-bottom: 0 }
 .practice-axis { position: relative; height: 2px; margin-block: 40px; background: var(--control) }
 .practice-axis span { position: absolute; top: -2px; left: var(--start); width: var(--range); height: 6px; background: var(--nav) }
@@ -85,9 +88,9 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 .practice-axis span::after { right: 0 }
 .practice-axis i { position: absolute; left: var(--truth); top: 1px; transform: translate(-50%,-50%); width: 18px; height: 18px; background: var(--accent); border: 2px solid var(--bg); border-radius: 50% }
 .practice-result { margin-top: 24px; border-top: 1px dashed var(--control); padding-top: 16px; align-items: center }
-.practice-result output { transform: rotate(5deg); padding: 8px; font: bold var(--body) var(--mono); border: 2px solid; color: var(--green); text-transform: uppercase }
+.practice-result output { transform: rotate(-5deg); padding: 8px; font: bold var(--body) var(--mono); border: 2px solid; color: var(--green); text-transform: uppercase }
 .practice-result .miss { color: var(--red) }
-.practice-help { text-align: center; color: white; font-size: var(--small) }
+.practice-help { color: var(--muted); font-size: var(--small); margin-top: 16px }
 
 /* Staff navigation and contest identity */
 .shell { --gutter: clamp(16px,3.5vw,56px) }
@@ -149,7 +152,7 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 .readback h3, .readback-meta { margin-top: 8px }
 .readback-interval { font: bold var(--title)/1.2 var(--mono); margin-top: 8px }
 .readback-meta { justify-content: flex-start }
-.readback.miss, .badge-red, .error-box, .selected-paper-stale, #login-error, .feedback-offline { color: var(--red); background: var(--red-bg) }
+.readback.miss, .badge-red, .error-box, .selected-paper-stale, #login-error { color: var(--red); background: var(--red-bg) }
 .badge { display: inline-block; font-size: var(--small); padding: 2px 6px; font-weight: bold }
 .badge-green { color: var(--green); background: var(--green-bg) }
 .badge-muted { color: var(--muted); padding-inline: 0; font-weight: normal }
@@ -189,14 +192,28 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 .guide-list li { display: flex; gap: 16px }
 .guide-list b { display: block }
 .step { color: var(--accent); font: italic var(--subhead) var(--serif) }
-.audit-team { margin: 24px 0; display: grid; grid-template-columns: minmax(120px, 16%) 1fr; gap: 16px }
+.audit-team {
+  padding-block: 16px; display: grid; grid-template-columns: minmax(176px,22%) minmax(0,1fr);
+  gap: 16px; border-bottom: 1px solid var(--border);
+}
 .audit-team h2 { font-size: var(--body) }
-.audit-team ul { padding: 0; margin: 0; list-style: none; display: grid; grid-template-columns: repeat(auto-fit,minmax(min(132px,100%),1fr)); gap: 0 }
-.audit-team li { border: 1px solid var(--border); margin-right: -1px; margin-bottom: -1px; background: var(--surface); font-size: var(--small); padding: 8px }
-.audit-cell { display: grid; color: var(--green) }
-.audit-cell.miss { color: var(--red) }
-.audit-cell .mono { color: var(--ink) }
-.audit-none { margin-left: 8px }
+.audit-team ul { padding: 0; margin: 0; list-style: none }
+.audit-cell {
+  display: grid; gap: 8px 16px; align-items: baseline;
+  grid-template-columns: 48px 64px minmax(0,1fr) 80px minmax(120px,22%);
+  padding-block: 8px; font-size: var(--small); font-variant-numeric: tabular-nums;
+}
+.audit-cell:first-child { padding-top: 0 }
+.audit-cell + .audit-cell { border-top: 1px solid var(--border) }
+.audit-cell strong { color: var(--green) }
+.audit-cell.miss strong { color: var(--red) }
+.unanswered { font-size: var(--small); display: flex; flex-wrap: wrap; gap: 0 16px; color: var(--muted); font-variant-numeric: tabular-nums }
+@media (max-width: 680px) {
+  .audit-cell { grid-template-columns: auto 1fr auto; gap: 4px 16px }
+  .audit-cell .mono { grid-column: 1/-1; grid-row: 2; font-size: var(--body) }
+  .audit-cell :last-child { grid-column: 1/-1; color: var(--muted) }
+  .audit-team { gap: 8px }
+}
 @container (max-width: 940px) {
   :is(#log-table,#queue-table) .table-wrap :is(thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   :is(#log-table,#queue-table) .table-wrap :is(table,tbody) { display: block }
@@ -214,6 +231,19 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 }
 
 /* Organizer tools */
+#setup-jump-form { display: flex; gap: 8px 16px; align-items: center; flex-wrap: wrap; margin-bottom: 24px }
+#setup-jump-form label { margin: 0 }
+#setup-jump { max-width: 320px; flex: 1 1 176px }
+#setup-jump-form button { min-height: 48px }
+.setup-target { scroll-margin-top: 32px }
+#rules-status { color: var(--amber) }
+@media (max-width: 540px) {
+  #setup-jump-form { gap: 8px; display: grid; grid-template-columns: minmax(0,1fr) auto }
+  #setup-jump-form label { grid-column: 1/-1 }
+  #setup-jump-form button { padding-inline: 8px }
+  #edit-form .form-grid { grid-template-columns: repeat(2,minmax(0,1fr)); gap: 8px 16px }
+}
+
 .team-roster-list { max-height: 256px; overflow-y: auto; margin-top: 16px }
 .team-roster-table th { position: sticky; top: 0 }
 .team-roster-table th:first-child { width: 96px }
@@ -233,20 +263,6 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
 #paper-downloads .actions { margin-top: 16px }
 
 /* Results and changes in state */
-.team-results-page { margin: 48px auto; width: min(1024px,100% - var(--gutter) * 2) }
-.team-results-lookup { display: flex; flex-wrap: wrap; gap: 16px; align-items: flex-end }
-.team-results-lookup > div { min-width: 0; flex: 1 1 160px; max-width: 288px }
-.team-results-lookup button { min-height: 48px }
-.rank-result, .feedback-score strong { font-size: var(--title); font-variant-numeric: tabular-nums; color: var(--nav) }
-.feedback-score { display: flex; gap: 8px 32px; flex-wrap: wrap; align-items: baseline }
-.feedback-processing, .feedback-questions, .feedback-slips { display: grid; gap: 0 24px; grid-template-columns: repeat(auto-fit,minmax(min(100%,208px),1fr)); font-size: var(--small) }
-.feedback-processing { border-block: 1px solid var(--border); margin-top: 16px; grid-template-columns: repeat(auto-fit,minmax(136px,1fr)) }
-.feedback-processing > div, .feedback-question, .feedback-slips > div { padding-block: 12px }
-.feedback-processing strong { display: block; font-size: var(--subhead) }
-.feedback-question, .feedback-slips > div { border-bottom: 1px solid var(--border); display: flex; align-items: baseline; gap: 8px; flex-wrap: wrap }
-.feedback-question strong { min-width: 32px }
-.feedback-question.good { color: var(--green) }
-.feedback-question.miss { color: var(--red) }
 .error-box, #login-error { font-size: var(--small); margin-top: 16px; padding: 16px; border-left: 3px solid }
 #login-error { margin: 0 }
 #login-error .error-box { margin: 0; border: 0; padding: 0 }
@@ -259,6 +275,33 @@ dialog form, dialog form > p + p, dialog form > label { margin-top: 16px }
   position: fixed; bottom: 24px; left: 50%; z-index: 10; width: max-content; max-width: min(100% - 32px,640px);
   padding: 16px 24px; transform: translateX(-50%); background: var(--green); color: white; font-size: var(--small);
   overflow-wrap: anywhere; animation: arrive 180ms ease-out; transition: opacity 100ms, translate 100ms;
+}
+.toast { pointer-events: none }
+.toast.above { bottom: auto; top: 16px }
+.saved-label { display: inline-flex; gap: 8px; align-items: center; font-weight: bold }
+.saved-label svg { width: 20px; height: 20px; stroke: currentColor; fill: none; stroke-linecap: round; stroke-width: 2.5 }
+.save-sound { align-items: center; font-weight: normal; margin-top: -16px }
+@media (forced-colors: none) {
+  .check-label input[type=checkbox] {
+    appearance: none; display: grid; place-items: center; width: 24px; height: 24px; border-radius: var(--radius);
+    border: 1px solid var(--control); background: white;
+  }
+  .check-label input:checked { background: var(--nav); border-color: var(--nav) }
+  .check-label input:checked::after {
+    content: ""; display: block; width: 14px; height: 12px; background: white;
+    clip-path: polygon(0 54%,13% 40%,38% 66%,88% 4%,100% 16%,39% 96%);
+    animation: draw-mark 160ms ease-out;
+  }
+}
+@keyframes draw-mark {
+  0% { clip-path: polygon(0 54%,13% 40%,13% 40%,13% 40%,0 54%,0 54%) }
+  40% { clip-path: polygon(0 54%,13% 40%,38% 66%,38% 66%,39% 96%,39% 96%) }
+  100% { clip-path: polygon(0 54%,13% 40%,38% 66%,88% 4%,100% 16%,39% 96%) }
+}
+@keyframes check-entry { 25% { translate: -3px } 65% { translate: 2px } }
+.entry-failure, #login-error:not(:empty) { animation: check-entry 180ms ease-out }
+@supports (backdrop-filter: blur(6px)) {
+  dialog::backdrop { background: #11244294; backdrop-filter: blur(6px) }
 }
 .toast.error { background: var(--red) }
 .toast.leaving { opacity: 0; translate: 0 8px }
@@ -283,34 +326,38 @@ dialog form, dialog form > p + p, dialog form > label { margin-top: 16px }
 }
 @media (max-width: 880px) {
   .desk-grid, .queue-intake-grid, .login-layout { grid-template-columns: minmax(0,1fr) }
-  .sign-in { padding-block: 48px }
+  .login-layout { background: var(--bg) url("/static/branding/paper.webp") center top / cover }
+  .sign-in { padding-block: 40px 24px }
+  .practice-jump { display: inline-flex; align-items: center; min-height: 44px; margin-top: 8px; font-weight: bold; font-size: var(--small) }
+  .practice { background: var(--nav) url("/static/branding/ledger.webp") center right / cover; padding: 56px max(24px,8vw) }
+  .practice-paper { transform: rotate(2deg) }
   .audit-team { grid-template-columns: minmax(0,1fr) }
-  .desk-side { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  .shell:not(.entry-only) .desk-grid > div:first-child, .shell:not(.entry-only) .desk-side { display: contents }
+  .shell:not(.entry-only) .desk-grid { gap: 0 }
+  .desk-grid .team-picker { order: 1; margin-top: 16px }
+  .desk-grid .recent-panel { order: 2 }
+  .desk-grid :is(#desk-stats,.desk-side > .panel,.desk-instructions,.save-sound) { order: 3; margin-top: 24px }
+  .desk-grid .save-sound { margin-top: 8px }
   .queue-intake-grid { gap: 0 }
   .queue-intake-grid .guide-list { margin-top: 8px }
   .entry-submit-row .btn { flex-grow: 1 }
 }
 @media (max-width: 680px) {
-  .site-header { padding-block: 8px }
-  #contest-menu { display: inline-flex }
-  #contest-links { width: 100%; gap: 0 16px; flex-wrap: wrap }
-  #contest-menu[aria-expanded=false] + nav { display: none }
   .topbar, .topbar-right { gap: 0 8px }
   .topbar-right { margin: 0; width: 100%; justify-content: space-between }
   .staff-name { display: none }
   .topbar-right .btn { padding-inline: 8px }
   .status { flex: 1; gap: 4px }
-  .main, .team-results-page { margin-block: 24px }
+  .main { margin-block: 24px }
   .page-heading { margin-bottom: 16px }
   .page-heading .actions, .entry-submit-row .btn, .toolbar > * { max-width: 100% }
-  .desk-side, .form-grid { grid-template-columns: minmax(0,1fr) }
+  .form-grid { grid-template-columns: minmax(0,1fr) }
   .entry-panel, .entry-only .entry-panel, .readback { padding: 16px }
   .entry-fields { gap: 16px 8px }
   .entry-mode-switch button { flex: 1; padding-inline: 8px }
   .stats-row { grid-template-columns: repeat(2,minmax(0,1fr)) }
   .practice-paper { transform: none }
-  .practice { padding-block: 40px; gap: 24px }
-  .practice-bounds input[type=number] { font-size: var(--subhead) }
+  .practice { padding: 40px var(--gutter) }
   .practice-result output { transform: none }
   .practice-axis { margin-block: 32px }
   .readback-interval { font-size: var(--subhead) }
@@ -323,13 +370,22 @@ dialog form, dialog form > p + p, dialog form > label { margin-top: 16px }
   .entry-field { grid-column: auto }
   .entry-field-question { grid-column: 1 / -1 }
   .practice-paper { padding: 16px }
-  .practice-heading h2 { font-size: 1.625rem }
-  .team-results-lookup button, .team-results-lookup > div { width: 100%; max-width: none }
+  .practice-heading h2 { font-size: var(--subhead) }
   .entry-legend { gap: 0 8px }
-  .page-heading h1 { font-size: 1.75rem }
+  .desk-grid .paper-shortcuts .btn { flex-grow: 1 }
+  .topbar-right .btn { padding-inline: 6px }
+  #login-form { gap: 16px; margin-top: 24px }
   .page-heading .btn { padding-inline: 8px }
   .page-heading kbd { display: none }
   .status:not(.offline) .dot { display: none }
+}
+@container (max-width: 600px) {
+  #log-table .table-wrap tr { gap: 8px 16px; padding-block: 16px; align-items: baseline }
+  #log-table .table-wrap td { padding: 0 }
+  #log-table .table-wrap td::before { display: inline; margin-right: 8px }
+  #log-table td.table-team, #log-table td.table-interval { grid-column: 1/-1; font-size: var(--body) }
+  #log-table .table-wrap td:is(.table-team,[data-label="Actions"],[data-label="Result"],[data-label="Grader / Time"])::before { display: none }
+  #log-table .table-team small { margin-top: 4px }
 }
 @media print {
   .sidebar, .topbar, .toolbar, .btn, .toast, .skip-link, .site-footer { display: none !important }

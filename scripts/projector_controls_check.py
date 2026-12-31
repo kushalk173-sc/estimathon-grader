@@ -62,8 +62,23 @@ def run(url, application, report):
         for page in (organizer, grader, projector):
             page.on("pageerror", lambda error: errors.append(str(error)))
         try:
+            organizer.route("**/api/projector", lambda route: route.abort())
             sign_in(organizer, url, "Projector rehearsal organizer", application.state.admin_code)
             expect(organizer.locator("#presentation-controls")).to_be_visible()
+            expect(organizer.locator("#presentation-connection")).to_contain_text("Retrying")
+            expect(organizer.locator("#round-duration")).to_be_disabled()
+            organizer.unroute("**/api/projector")
+            expect(organizer.locator("#round-duration")).to_be_enabled(timeout=10000)
+            expect(organizer.locator("#presentation-connection")).to_have_text("Clock synced")
+            report["first_clock_request_recovered"] = True
+            with organizer.expect_popup() as popup:
+                organizer.locator('tr[data-team-id="1"] .board-team-link').click()
+            exact = popup.value
+            expect(exact.locator("#team-results-number")).to_have_value("1")
+            expect(exact.get_by_role("heading", name=re.compile(r"Team 1\b"))).to_be_visible()
+            expect(exact.get_by_role("heading", name="Question results")).to_be_visible()
+            exact.close()
+            report["team_link_opens_exact_results"] = True
             sign_in(grader, url, "Projector rehearsal grader", application.state.grader_code)
             assert grader.locator("#presentation-controls").count() == 0
             assert grader.locator('[data-action="presentation"]').count() == 0
