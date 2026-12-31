@@ -1,0 +1,65 @@
+:root {
+  color-scheme: light;
+  --bg: #faf8f1;
+  --surface: #fff;
+  --ink: #17283e;
+  --nav: #143563;
+  --muted: #536071;
+  --border: #c9d0d6;
+  --control: #748399;
+  --accent: #ae361f;
+  --peach: #ffba97;
+  --green: #176344;
+  --green-bg: #e4f3ea;
+  --red: #992a22;
+  --red-bg: #fff0eb;
+  --amber: #794a03;
+  --amber-bg: #fff2d2;
+  --radius: 3px;
+  --small: .875rem;
+  --body: 1rem;
+  --subhead: 1.25rem;
+  --title: 2rem;
+  --serif: Georgia, "Times New Roman", serif;
+  --mono: Consolas, "Liberation Mono", monospace;
+  --gutter: clamp(16px, 4vw, 64px);
+  font: 100%/1.5 Arial, Helvetica, sans-serif;
+  color: var(--ink);
+  background: var(--bg);
+}
+* { box-sizing: border-box }
+[hidden] { display: none !important }
+body, h1, h2, h3, p { margin: 0 }
+a { color: var(--nav); text-underline-offset: .22em }
+a:hover { color: var(--accent) }
+button, input, select, textarea { font: inherit; color: inherit }
+button, summary { cursor: pointer }
+button:disabled { cursor: not-allowed }
+:focus-visible { outline: 3px solid #0d64b3; outline-offset: 3px; box-shadow: 0 0 0 3px white }
+main[tabindex="-1"]:focus { outline: none; box-shadow: none }
+.skip-link { position: fixed; z-index: 20; left: 16px; top: 16px; transform: translateY(-200%); background: white; padding: 8px 16px }
+.skip-link:focus { transform: none }
+.offscreen, .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; padding: 0; margin: -1px; border: 0 }
+.site-header, .site-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 16px var(--gutter); font-size: var(--small) }
+.site-header { justify-content: space-between; background: white; border-bottom: 1px solid var(--border); font-weight: 700 }
+.site-brand { display: inline-flex; align-items: center; gap: 16px; text-decoration: none; flex: none }
+.site-brand img { display: block; height: auto; object-fit: contain }
+.site-brand .estimathon-logo { width: 56px }
+.site-brand .apex-logo { width: 96px; border-left: 1px solid var(--border); padding-left: 16px }
+.site-footer { color: var(--muted); border-top: 1px solid var(--border); margin-top: auto }
+.site-footer span:first-child { margin-right: auto }
+.site-footer a, .site-header a:not(.site-brand) { display: inline-flex; align-items: center; min-height: 44px }
+.info-page { display: flex; flex-direction: column; min-height: 100dvh }
+.info-page main { width: min(100% - 2 * var(--gutter), 688px); margin: clamp(32px,7vw,80px) auto; overflow-wrap: anywhere }
+.info-page h1 { font: normal clamp(2rem,5vw,3rem)/1.08 var(--serif); color: var(--nav); padding-bottom: 24px; border-bottom: 2px solid }
+.info-page h2 { font-size: var(--subhead); margin: 32px 0 8px }
+.info-page p { line-height: 1.65; margin: 16px 0 }
+@media (max-width: 600px) {
+  .site-brand { gap: 8px }
+  .site-brand .estimathon-logo { width: 44px }
+  .site-brand .apex-logo { width: 80px; padding-left: 8px }
+  .site-footer { gap: 0 16px }
+}
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
+}

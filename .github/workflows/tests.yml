@@ -1,0 +1,67 @@
+name: Tests
+
+on:
+  push:
+  pull_request:
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    strategy:
+      matrix:
+        python-version: ['3.11', '3.13']
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: ${{ matrix.python-version }}
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m pytest -q
+
+  browser:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.13'
+      - run: python -m pip install -r requirements-dev.txt
+      - run: python -m playwright install --with-deps chromium
+      - run: python scripts/site_check.py
+      - run: python scripts/reset_contest_check.py
+      - run: python scripts/browser_check.py
+      - run: python scripts/paper_workflow_check.py
+      - run: python scripts/grader_entry_check.py
+      - run: python scripts/spaced_numbers_check.py
+      - run: python scripts/team_registration_check.py
+      - run: python scripts/public_registration_check.py
+      - run: python scripts/paper_pdf_check.py
+      - run: python scripts/projector_check.py
+      - run: python scripts/projector_round_check.py
+      - run: python scripts/projector_rank_first_check.py
+      - run: python scripts/projector_signup_check.py
+      - run: python scripts/projector_controls_check.py
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: browser-rehearsal
+          path: |
+            test-results/*.png
+            test-results/projector-report.json
+            test-results/projector-round-report.json
+            test-results/projector-rank-first-report.json
+            test-results/projector-signup-report.json
+            test-results/projector-controls-report.json
+            test-results/paper-workflow-report.json
+            test-results/grader-entry-report.json
+            test-results/spaced-numbers-report.json
+            test-results/team-registration-browser-report.json
+            test-results/public-registration-browser-report.json
+            test-results/paper-pdf-report.json

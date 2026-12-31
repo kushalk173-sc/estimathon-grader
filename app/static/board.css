@@ -1,0 +1,373 @@
+/* The projector keeps its clock, standings and controls in view together. */
+body.projector-mode {
+  background: var(--nav);
+  color: #fff;
+  font-family: Arial, Helvetica, sans-serif;
+}
+.projector-shell {
+  display: grid;
+  grid-template: auto minmax(96px, 1fr) auto / minmax(0, 1fr);
+  height: 100dvh;
+  padding: 16px 24px;
+  gap: 16px;
+  line-height: 1.25;
+  font-size: 14px;
+}
+.projector-shell [hidden], .score-controls [hidden], .presentation-panel [hidden] {display: none}
+.projector-shell:focus {outline: none}
+.projector-shell :focus-visible {outline: 3px solid var(--peach); outline-offset: 3px}
+.projector-header, .projector-title, .projector-actions, .projector-registration a {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  min-width: 0;
+}
+.projector-header {gap: 24px}
+.projector-title {flex: 1}
+.projector-title > div {min-width: 0}
+.projector-brand {
+  color: var(--peach);
+  font-size: 1.15em;
+  font-weight: 800;
+  letter-spacing: .08em;
+  padding: 8px 16px 8px 0;
+  border-right: 1px solid #8095ac;
+  text-decoration: none;
+}
+.projector-brand:hover {color: var(--peach); text-decoration: underline}
+.projector-title h1, .projector-title p {
+  margin: 0;
+  text-overflow: ellipsis;
+  overflow: hidden;
+  white-space: nowrap;
+  color: inherit;
+}
+.projector-title h1 {font-size: 2em; line-height: 1.15}
+.projector-title p, #projector-sync {color: #d7e2f0; margin-top: 4px}
+.projector-timer, .projector-live {
+  display: grid;
+  justify-items: end;
+  text-align: right;
+  font-variant-numeric: tabular-nums;
+}
+.projector-timer {justify-items: center; text-align: center}
+#projector-clock {font-size: 3em; line-height: 1; font-weight: 700; letter-spacing: -.02em}
+#projector-phase {font-weight: 700}
+#projector-clock.clock-urgent, #projector-phase:is([data-phase="paused"],[data-phase="finalising"]) {color: var(--peach)}
+.projector-status {font-weight: 700}
+.projector-status:is(.is-offline,.is-frozen) {color: var(--peach)}
+.projector-status.is-offline {text-decoration: underline; text-underline-offset: 3px}
+.projector-actions {gap: 8px; flex-shrink: 0}
+.projector-header button, .projector-menu > summary, .round-pagination button {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #fff;
+  background: transparent;
+  border: 1px solid #99b0cc;
+  border-radius: 3px;
+  font: inherit;
+  font-weight: 700;
+  padding: 8px;
+  min-height: 40px;
+  min-width: 40px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+.projector-fullscreen svg {width: 1.4em; height: 1.4em; fill: none; stroke: currentColor; stroke-width: 2}
+.projector-header button:hover, .round-pagination button:hover, .projector-menu > summary:hover,
+.projector-menu[open] > summary, .projector-fullscreen[aria-pressed="true"] {
+  color: var(--nav);
+  background: #fff;
+}
+.projector-menu {position: relative}
+.projector-menu > summary {list-style: none}
+.projector-menu > summary::-webkit-details-marker {display: none}
+.projector-menu nav {
+  position: absolute;
+  top: calc(100% + 8px);
+  right: 0;
+  z-index: 2;
+  display: grid;
+  width: 15em;
+  max-height: calc(100dvh - 112px);
+  overflow-y: auto;
+  background: #faf8f1;
+  border: 1px solid var(--border);
+  box-shadow: 0 4px 16px #17283e29;
+}
+.projector-menu nav > * {padding: 12px 16px; color: var(--nav); text-decoration: none}
+.projector-menu nav a:hover, .projector-menu nav a:focus-visible {
+  text-decoration: underline;
+  outline-offset: -3px;
+  outline-color: var(--nav);
+  background: #e1e9f2;
+}
+.projector-menu small {font-size: inherit; border-top: 1px solid var(--border); color: var(--muted)}
+.projector-registration a {color: white; text-decoration: none; justify-content: center}
+.projector-registration a:hover {color: white; text-decoration: underline}
+.projector-registration img {
+  width: 160px;
+  height: 160px;
+  background: #fff;
+  image-rendering: pixelated;
+  flex: none;
+}
+.projector-registration a > span {display: grid; gap: 8px; max-width: 10em}
+.projector-registration strong {font-size: 1.25em; color: var(--peach); white-space: nowrap}
+.projector-registration small {font-size: inherit; color: #d7e2f0}
+.projector-header .projector-registration-toggle {padding-inline: 16px}
+
+/* Common marks and column treatments follow the same scoring key at the desk and on the wall. */
+#board-content {min-width: 0; min-height: 0}
+/* A single exact total may have more digit lines than an entire phone screen. */
+.projector-shell #board-content {overflow-y: auto}
+.score-empty {
+  display: grid;
+  height: 100%;
+  place-content: center;
+  justify-items: center;
+  gap: 8px;
+  color: inherit;
+  text-align: center;
+}
+.score-empty strong {font-size: 1.5em}
+.score-empty p {margin: 0}
+.rank-columns, .round-columns {display: grid; height: 100%; align-items: start}
+.rank-columns {grid-template-columns: repeat(var(--rank-columns), minmax(0,1fr)); gap: var(--rank-gap)}
+.round-columns {grid-template-columns: repeat(var(--round-columns), minmax(0,1fr)); gap: var(--round-gap)}
+.rank-list, .round-list, .score-table-area {min-width: 0}
+.rank-table {font-size: var(--rank-font); --row-head: var(--rank-header)}
+.round-table {font-size: var(--round-font); --row-head: var(--round-header)}
+.score-grid {font-size: var(--score-font); --row-head: var(--score-head); --projector-row: var(--score-row)}
+#board-content table {
+  width: 100%;
+  table-layout: fixed;
+  border-collapse: collapse;
+  color: var(--ink);
+  font-variant-numeric: tabular-nums;
+}
+#board-content :is(th,td) {
+  position: static;
+  padding: 0 3px;
+  height: var(--projector-row);
+  overflow: hidden;
+  vertical-align: middle;
+  white-space: nowrap;
+  text-align: center;
+  font-size: 1em;
+  line-height: 1.1;
+  text-transform: none;
+  letter-spacing: normal;
+  border: none;
+  border-bottom: 1px solid var(--border);
+  background: #fff;
+}
+#board-content tbody tr:nth-child(even) {--row-color: #f3f5f8}
+#board-content tbody :is(th,td) {background: var(--row-color, #fff)}
+#board-content thead th {
+  height: var(--row-head);
+  padding-inline: 0;
+  color: var(--nav);
+  background: #e0e7f0;
+  border-bottom: 2px solid #9fafc4;
+  font-size: max(12px, .75em);
+  font-weight: 700;
+}
+#board-content :is(th:nth-child(2),td:nth-child(2)) {text-align: left; padding-left: 8px}
+#board-content .round-table thead th:last-child {white-space: normal; padding: 0 4px}
+#board-content :is(.score-rank,.round-rank,.rank-position) {font-weight: 700; color: var(--muted)}
+#board-content .first-rank {
+  display: inline-grid;
+  place-items: center;
+  min-width: 1.5em;
+  min-height: 1.35em;
+  color: #fff;
+  background: var(--nav);
+}
+.rank-team-number, .round-team-number, .score-team-id {
+  display: inline-block;
+  width: var(--team-id-width, var(--rank-id-width, 2.05em));
+  color: var(--nav);
+  font-weight: 700;
+  vertical-align: middle;
+}
+.rank-team-name, .round-team-name, .score-team-name {
+  display: inline-block;
+  max-width: calc(100% - var(--team-id-width, var(--rank-id-width, 2.05em)));
+  font-weight: 600;
+  line-height: 1.2;
+  overflow: hidden;
+  text-overflow: ellipsis;
+  vertical-align: middle;
+}
+#board-content :is(.rank-score,.score-total,.score-total-heading,.round-total,.round-total-heading,.rank-table th:last-child) {
+  font-weight: 800;
+  text-align: right;
+  color: var(--nav);
+  padding-right: 8px;
+}
+#board-content .rank-score {font-size: 1.05em}
+#board-content .score-total {font-size: 1.15em}
+#board-content :is(.round-total,.round-total-heading,.score-left,.score-left-heading) {border-left: 2px solid #9fafc4}
+#board-content :is(.round-question,.score-question,.round-graded) {border-left: 1px solid var(--border); font-weight: 700}
+#board-content .round-graded {font-size: max(12px, .85em); font-weight: 600}
+#board-content tbody :is(.score-good,.round-good), .key-good {background: #e1f0e8; color: #145437}
+#board-content tbody :is(.score-miss,.round-miss), .key-miss {background: #fce6de; color: #922b19}
+#board-content tbody :is(.score-blank,.round-blank), .key-blank {background: #edf0f4; color: var(--muted); font-weight: 400}
+.exact-board-number {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  line-height: 1.18;
+  font-variant-numeric: tabular-nums;
+}
+.compressed-number {display: inline-flex; flex-direction: column; align-items: center; line-height: 1; vertical-align: middle}
+.compressed-number small {color: inherit; font-size: .65em; line-height: 1; margin: 0; letter-spacing: 0}
+.compressed-number sup {font-size: .75em; line-height: 0; vertical-align: super}
+.round-footer, .score-legend, .score-controls, .staff-board-status, .presentation-summary {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 16px;
+}
+.round-footer {min-width: 0}
+.rank-projector .round-footer {justify-content: flex-end}
+.round-legend, .score-key, .round-pagination {display: flex; align-items: center; flex-wrap: wrap; gap: 8px 16px}
+.round-legend > span, .score-key > span {display: inline-flex; align-items: center; gap: 8px}
+.round-legend b, .score-key b {display: inline-grid; place-items: center; width: 1.7em; height: 1.7em; line-height: 1}
+.round-explanation {color: #d7e2f0}
+.round-pagination > div, .score-pagination, .question-pagination, .score-order, .score-rotation {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-variant-numeric: tabular-nums;
+}
+.round-pagination button, .score-controls .btn-icon {font-size: 24px; padding: 0; line-height: 1}
+
+/* Organizer tools and the staff's detailed view of the public scores. */
+.presentation-panel {container-type: inline-size; margin-bottom: 24px}
+.presentation-panel .panel-head {flex-wrap: wrap; gap: 8px}
+.presentation-summary {justify-content: flex-start}
+.presentation-summary > div, .presentation-actions, .presentation-duration {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+.presentation-summary > div {gap: 16px}
+.presentation-summary time {font-size: 32px; line-height: 1.1; font-weight: 700; font-variant-numeric: tabular-nums; color: var(--nav)}
+.presentation-summary span {font-weight: 700}
+.presentation-summary p, .presentation-duration p {margin: 0}
+.presentation-actions {margin: 16px 0}
+.presentation-duration {border-top: 1px solid var(--border); padding-top: 16px; align-items: end; gap: 16px}
+.presentation-duration > div {width: 176px}
+.presentation-duration input {font-size: 16px}
+.presentation-duration p {max-width: 36ch}
+.presentation-warning {margin: 16px 0; padding: 16px; background: var(--amber-bg); color: var(--amber)}
+@container (min-width: 784px) {
+  .presentation-panel .panel-body {
+    display: grid;
+    gap: 16px 32px;
+    grid-template-columns: minmax(0, 1fr) minmax(320px, .75fr);
+  }
+  .presentation-duration {
+    grid-area: 1 / 2 / 3 / 3;
+    border: 0;
+    border-left: 1px solid var(--border);
+    padding: 0 0 0 24px;
+    gap: 8px 16px;
+  }
+  .presentation-duration > div {width: 160px}
+  .presentation-actions, .presentation-panel .panel-body > p {margin: 0}
+  .presentation-panel .panel-body > p {grid-column: 1 / -1}
+}
+.staff-scoreboard {min-width: 0; font-size: 14px}
+.staff-board-status {padding: 8px 16px; background: var(--nav); color: white}
+.staff-board-status #projector-sync {margin: 0}
+.score-legend, .score-controls {padding-block: 16px}
+.staff-scoreboard #board-content {height: clamp(400px, 62vh, 780px)}
+.score-order label {margin: 0; font-size: inherit}
+.score-order select {width: auto; min-height: 40px; padding: 8px; font-size: 16px}
+.score-controls .btn {min-width: 40px; min-height: 40px}
+.score-pagination > div {text-align: center; line-height: 1.25}
+#board-team-range, #board-cycle-label, .score-footnote {display: block; color: var(--muted)}
+.score-footnote {margin: 0; max-width: none}
+.staff-scoreboard #board-content:has(.score-empty) {height: 160px}
+.staff-scoreboard #board-content:has(.score-empty) ~ * {display: none}
+
+@media (min-width: 1500px) {
+  .projector-shell {font-size: 16px}
+}
+@media (min-width: 2400px) {
+  .projector-shell {padding: 32px 40px; gap: 24px; font-size: 24px}
+  .projector-header {gap: 32px}
+  .projector-registration img {width: 320px; height: 320px}
+  .projector-header button, .projector-menu > summary, .round-pagination button {min-width: 56px; min-height: 56px}
+}
+@media (max-width: 1499px) {
+  .projector-shell {padding: 16px; gap: 8px}
+  .projector-header {gap: 16px}
+  .projector-registration img {width: 112px; height: 112px}
+  .projector-registration a > span {max-width: 10em; gap: 4px}
+}
+@media (max-width: 1120px) {
+  .projector-title h1 {font-size: 1.5em}
+  .projector-header {
+    display: grid;
+    grid-template-columns: minmax(0,1fr) auto auto;
+    gap: 8px 16px;
+  }
+  .projector-title {grid-area: 1 / 1 / 2 / 3}
+  .projector-actions {grid-area: 1 / 3; justify-self: end}
+  .projector-timer {grid-area: 2 / 1; display: flex; gap: 8px; text-align: left}
+  .projector-live {grid-area: 2 / 3}
+  .projector-registration-toggle {grid-area: 2 / 2}
+  .projector-registration {grid-area: 3 / 1 / 4 / -1}
+  .projector-registration a > span {max-width: 12em}
+  #projector-clock {font-size: 2em}
+  .round-legend .round-explanation {display: none}
+}
+@media (max-width: 640px) {
+  .projector-shell {padding: 8px}
+  .projector-header {grid-template-columns: minmax(0, 1fr) auto; gap: 8px}
+  .projector-title {grid-area: 1 / 1; display: grid; gap: 4px}
+  .projector-title h1 {white-space: normal; overflow-wrap: anywhere; font-size: 1.2em; line-height: 1.1}
+  .projector-title p, #projector-sync {font-size: 12px}
+  .projector-actions {grid-area: 1 / 2}
+  .projector-brand {padding: 0; font-size: 12px; border: none; justify-self: start}
+  .projector-timer {grid-area: 2 / 1; display: grid; justify-items: start; gap: 4px}
+  .projector-live {grid-area: 2 / 2; max-width: 10em}
+  .projector-registration-toggle {grid-area: 3 / 1 / 4 / -1; justify-self: start}
+  .projector-registration {grid-area: 4 / 1 / 5 / -1}
+  .round-pagination {width: 100%; justify-content: space-between}
+  .round-pagination > div {flex: 1 0 auto; justify-content: space-between}
+  .round-legend, .score-key {column-gap: 8px}
+  .round-legend > span, .score-key > span {gap: 4px}
+  #board-content :is(th:nth-child(2), td:nth-child(2)) {padding-left: 4px}
+  #board-content :is(.round-total, .round-total-heading, .score-total, .score-total-heading) {padding-right: 4px}
+  #board-content thead th:nth-child(2) {white-space: normal}
+  .presentation-duration {gap: 8px}
+  .presentation-duration > div {min-width: 0; flex: 1 1 144px}
+  .score-controls {gap: 8px}
+  .score-order, .score-pagination, .question-pagination {width: 100%; justify-content: space-between}
+}
+/* Landscape phones keep the QR beside the clock, leaving the next row for scores. */
+@media (min-width: 500px) and (max-width: 1120px) and (max-height: 500px) {
+  .projector-shell {padding: 8px}
+  .projector-header {grid-template-columns: auto minmax(0, 1fr) auto auto; gap: 8px}
+  .projector-registration {grid-area: 1 / 1 / 3 / 2}
+  .projector-registration a > span {display: none}
+  .projector-title {grid-area: 1 / 2 / 2 / 4; display: flex; gap: 8px}
+  .projector-title h1 {white-space: nowrap}
+  .projector-actions {grid-area: 1 / 4}
+  .projector-timer {grid-area: 2 / 2; display: grid; justify-items: start; gap: 0}
+  .projector-header .projector-registration-toggle {grid-area: 2 / 3; padding-inline: 8px}
+  .projector-live {grid-area: 2 / 4; max-width: 9em}
+  .projector-menu nav {max-height: calc(100dvh - 96px)}
+}
+@media (prefers-reduced-motion: no-preference) {
+  .projector-menu[open] nav {animation: board-menu-open 140ms ease-out; transform-origin: top right}
+  @keyframes board-menu-open {from {opacity: 0; transform: scale(.96)}}
+}

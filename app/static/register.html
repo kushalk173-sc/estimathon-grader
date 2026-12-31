@@ -1,0 +1,95 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#faf8f1">
+  <meta name="description" content="Register one team for Estimathon or find your saved team number to collect your paper slips.">
+  <meta name="robots" content="noindex, nofollow">
+  <title>Team registration · Estimathon</title>
+  <link rel="icon" href="/static/favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="/static/common.css">
+  <link rel="stylesheet" href="/static/register.css">
+  <script src="/static/register.js" defer></script>
+</head>
+<body>
+  <a class="skip-link" href="#registration-main">Skip to registration</a>
+  <div class="registration-page">
+    <header class="registration-header">
+      <a class="site-brand" href="/" aria-label="Estimathon home">
+        <img class="estimathon-logo" src="/static/branding/estimathon.webp" alt="Estimathon">
+        <img class="apex-logo" src="/static/branding/apex-fund.webp" alt="Apex Fund">
+      </a>
+      <p id="contest-name" hidden></p>
+      <button type="button" id="contest-menu" aria-controls="contest-links" aria-expanded="false" hidden>Menu</button>
+      <nav id="contest-links" aria-label="Contest">
+        <a href="/scoreboard">Scoreboard</a>
+        <a href="/team-results">Team results</a>
+      </nav>
+    </header>
+    <main id="registration-main" tabindex="-1">
+      <p id="connection-note" class="connection-note" role="status" hidden></p>
+      <div id="registration-error" class="error-message" role="alert" tabindex="-1" hidden></div>
+      <noscript><p class="error-message">Enable JavaScript or ask an organizer to register your team.</p></noscript>
+      <div id="registration-entry" class="slip">
+        <div>
+          <h1>Register your team</h1>
+          <p id="registration-status" role="status" tabindex="-1">Checking registration&hellip;</p>
+          <p>One person signs up for the team. You&rsquo;ll get a number to collect your paper slips.</p>
+        </div>
+        <form id="registration-form">
+          <label for="team-name">Team name</label>
+          <input id="team-name" name="name" maxlength="100" required autocomplete="off" autocapitalize="words" dir="auto" aria-describedby="team-name-help registration-error" disabled>
+          <p id="team-name-help" class="field-help">This name appears on the public scoreboard. Leave out personal details.</p>
+          <button id="register-team" class="button button-primary" type="submit" disabled>Register team</button>
+        </form>
+      </div>
+
+      <section id="pending-recovery" class="slip" aria-labelledby="pending-title" tabindex="-1" hidden>
+        <div>
+          <h1 id="pending-title">Check your registration</h1>
+          <p id="pending-name" class="team-name" dir="auto"></p>
+        </div>
+        <div>
+          <p id="pending-message" role="status"></p>
+          <button id="retry-registration" class="button button-primary" type="button">Check registration</button>
+          <p class="field-help">Checking again won&rsquo;t register your team twice.</p>
+        </div>
+      </section>
+
+      <section id="registration-receipt" class="slip" aria-labelledby="team-number receipt-name" tabindex="-1" hidden>
+        <div>
+          <h1 id="team-number"></h1>
+          <p id="receipt-name" class="team-name" dir="auto"></p>
+          <p class="receipt-check"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12 4 4L19 6"></path></svg> Registration confirmed</p>
+        </div>
+        <div>
+          <h2>Collect your slips</h2>
+          <p>Show your number to an organizer and take the paper slips marked with that number.</p>
+          <p id="receipt-note" class="field-help">Return to this page in the same browser to find your number again.</p>
+          <button id="register-another" class="text-button" type="button">Register another team</button>
+        </div>
+      </section>
+
+      <section id="stale-registration" class="slip" aria-labelledby="stale-title" tabindex="-1" hidden>
+        <h1 id="stale-title">The contest has changed</h1>
+        <div>
+          <p id="stale-message"></p>
+          <button id="start-new-registration" class="button button-primary" type="button">Continue to current contest</button>
+        </div>
+      </section>
+    </main>
+    <footer class="site-footer">
+      <span>&copy; <span id="copyright-year"></span> Apex Fund</span>
+      <a href="/privacy">Privacy</a>
+      <a href="/terms">Terms</a>
+    </footer>
+  </div>
+  <dialog id="another-team-dialog" aria-labelledby="another-team-title">
+    <h2 id="another-team-title">Register a different team?</h2>
+    <p id="another-team-number" class="dialog-team-number"></p>
+    <p>Your team stays registered. Write down the number before clearing it from this browser.</p>
+    <div class="dialog-actions"><button id="cancel-another" class="button" type="button">Keep my number</button><button id="confirm-another" class="button button-primary" type="button">Register another team</button></div>
+  </dialog>
+</body>
+</html>
