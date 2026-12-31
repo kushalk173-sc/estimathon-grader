@@ -53,7 +53,7 @@ PAGES = {
 def information_page(key, status=200):
     title, description, content = PAGES[key]
     if key == "missing":
-        body = f'<div class="missing-number" aria-hidden="true">[404]</div><article class="missing"><h1>{title}</h1>{content}</article>'
+        body = f'<div class="missing-number" aria-hidden="true"><span>[404]</span></div><article class="missing"><h1>{title}</h1>{content}</article>'
     else:
         links = []
         for i, section in enumerate(re.findall(r"<h2>(.*?)</h2>", content), start=1):

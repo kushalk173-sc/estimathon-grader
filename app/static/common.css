@@ -91,7 +91,8 @@ main[tabindex="-1"]:focus { outline: none; box-shadow: none }
 .info-page ol a { display: inline-flex; min-height: 44px; align-items: center; gap: 16px; text-decoration: none }
 .info-page ol a:hover { text-decoration: underline }
 .info-page ol b { font: 500 var(--small) var(--mono); background-color: var(--paper); padding: 2px 4px }
-.info-page .missing-number { font: 700 clamp(7rem, 16vw, 14rem)/.9 var(--display); color: var(--ink); text-align: center; background: var(--paper); padding-block: 32px }
+.info-page .missing-number { container-type: inline-size; color: var(--ink); text-align: center; background: var(--paper); padding-block: 32px }
+.info-page .missing-number span { display: block; font: 700 min(10vw,144px)/1 var(--display); font-size: 38cqi; white-space: nowrap }
 .info-page .missing a { display: inline-flex; min-height: 44px; align-items: center }
 @media (max-width: 840px) {
   .info-page main { display: block; max-width: 650px }

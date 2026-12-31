@@ -110,6 +110,13 @@ def main():
                 check_menu(page, "#contest-menu")
                 if path == "/":
                     check_ruler(page)
+                if path == "/unknown":
+                    page.evaluate("document.fonts.ready")
+                    assert page.locator(".missing-number").evaluate("""box => {
+                        const code = document.createRange();
+                        code.selectNodeContents(box.querySelector('span'));
+                        return code.getClientRects().length === 1 && box.scrollWidth <= box.clientWidth;
+                    }"""), width
                 check_layout(page)
                 paths.update(page.locator("a[href^='/']").evaluate_all("els => els.map(el => el.pathname)"))
         for path,selector in [("/docs",".opblock-summary"),("/redoc","#reference .redoc-wrap")]:

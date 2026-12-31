@@ -310,6 +310,7 @@ input[type=checkbox] { width: 22px; height: 22px; margin: 0; flex: none; accent-
   .audit-team { gap: 8px }
 }
 @container (max-width: 940px) {
+  #log-table td.numeric { text-align: left }
   :is(#log-table,#queue-table) .table-wrap :is(thead) { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%) }
   :is(#log-table,#queue-table) .table-wrap :is(table,tbody) { display: block }
   :is(#log-table,#queue-table) .table-wrap tr { display: grid; grid-template-columns: repeat(4,minmax(0,1fr)); border-bottom: 1px solid var(--control); padding-block: 8px }
