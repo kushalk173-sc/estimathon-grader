@@ -1,99 +1,150 @@
 .team-results-page {
-  width: min(960px, 100% - 2 * var(--gutter));
-  margin: 64px auto;
+  width: min(1120px, 100% - 2 * var(--gutter));
+  margin: 48px auto;
   font-variant-numeric: tabular-nums;
 }
 .results-lookup, .result-detail {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
   gap: 64px;
 }
-.results-lookup { align-items: center; }
-.results-lookup h1 { font-size: 3rem; }
-#lookup-help { margin-top: 8px; }
-.lookup-controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 8px;
+.results-lookup { align-items: center }
+.results-lookup h1, #result-team {
+  font: 700 clamp(3rem, 4vw, 3.5rem)/1 var(--display);
+  letter-spacing: normal;
 }
+#lookup-help, .result-identity p, .results-help, #lookup-error {
+  margin-top: 8px;
+  font-size: var(--small);
+  color: var(--muted);
+}
+#team-results-form label { font-weight: 600 }
+.lookup-controls { display: flex; flex-wrap: wrap; gap: 8px }
 .lookup-controls input[type="text"] {
   flex: 1 1 120px;
-  font-size: var(--subhead);
+  padding-inline: 16px;
+  font: 500 var(--subhead)/1.2 var(--mono);
+  border: 1px solid var(--control);
+  border-bottom: 2px solid var(--ink);
 }
-.lookup-controls input[aria-invalid="true"] { border: 2px solid var(--accent); }
-.lookup-controls .btn { min-height: 48px; font-size: var(--body); }
-#lookup-error, #team-results-status, .results-help, .result-summary p { font-size: var(--small); }
-#lookup-error:empty, #team-results-status:empty { display: none; }
-#lookup-error { margin-top: 8px; color: var(--red); }
+.lookup-controls input[aria-invalid="true"] { border-color: var(--red) }
+.lookup-controls .btn { min-height: 48px; font-size: var(--body) }
+.lookup-controls .btn-primary:hover:not(:disabled) { background: var(--accent) }
+#lookup-error:empty, #team-results-status:empty { display: none }
+#lookup-error, #team-results-status.offline, .question-ledger .miss { color: var(--red) }
 #team-results-status {
-  margin-top: 40px;
-  padding-bottom: 8px;
-  font-weight: 700;
+  margin-block: 32px 8px;
+  font-size: var(--small);
+  font-weight: 600;
 }
-#team-results-status.live, .result-lines .good { color: var(--green); }
-#team-results-status.frozen { color: var(--amber); }
-#team-results-status.offline, .result-lines .miss { color: var(--red); }
-.results-help, .result-summary p { color: var(--muted); }
-.results-help, .result-summary h2 + p { margin-top: 8px; }
-.team-results-page > .results-help {
-  border-top: 1px solid var(--border);
-  padding-top: 16px;
-  margin-top: 32px;
-}
+#team-results-status.live, .question-ledger .good { color: var(--green) }
+#team-results-status.frozen { color: var(--amber) }
+.team-results-page > .results-help { margin-top: 40px }
 
-/* Keep the team identity and score together, with question and paper records below. */
+/* An empty station asks one question. Once a team is chosen, keep the lookup
+   visible above its results so the next team can replace the number directly. */
+.awaiting-lookup { max-width: 544px; margin-block: clamp(56px, 14vh, 160px) }
+.awaiting-lookup .results-lookup { grid-template-columns: 1fr; gap: 32px }
+.awaiting-lookup #lookup-help { font-size: var(--body); color: var(--ink) }
+.awaiting-lookup .lookup-controls input { font-size: var(--title); min-height: 64px }
+.awaiting-lookup .lookup-controls .btn { padding-inline: 24px }
+.awaiting-lookup > .results-help { margin-top: 24px }
+
+/* Use the same typographic scale for rank and score, with the actual score
+   on the event's yellow stock to distinguish it from a per-question penalty. */
 .result-summary, .result-numbers {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
-  gap: 16px 48px;
+  gap: 24px 48px;
 }
 .result-summary {
   justify-content: space-between;
   padding-block: 24px;
-  border-block: 2px solid var(--nav);
+  border-top: 3px solid var(--ink);
+  border-bottom: 1px solid var(--control);
 }
-.result-summary h2 { font-size: var(--title); }
-.result-summary h2:focus { outline: none; box-shadow: none; }
-.result-numbers { max-width: 100%; }
+#result-team { font-size: clamp(2.5rem, 4vw, 3.5rem) }
+#result-team span {
+  display: block;
+  margin-bottom: 8px;
+  font: 500 var(--body)/1.2 var(--mono);
+}
+#result-team:focus { outline: none; box-shadow: none }
+.result-numbers { gap: 16px 32px; max-width: 100% }
+.result-numbers p { font-weight: 600 }
+.result-numbers p:last-child { padding: 8px 24px 16px; background: var(--paper) }
 .result-numbers strong {
   display: block;
-  color: var(--nav);
-  font-size: 2.5rem;
-  line-height: 1.15;
+  font: 700 clamp(3rem, 5.5vw, 5rem)/1 var(--display);
+  color: var(--ink);
   overflow-wrap: anywhere;
 }
-.result-detail { margin-top: 32px; }
-.result-lines, .slip-totals {
-  list-style: none;
-  padding: 0;
-  margin: 16px 0 0;
+.result-detail { margin-top: 32px }
+.result-detail > section { container-type: inline-size }
+.result-detail h3 { font: 700 var(--title)/1.1 var(--display) }
+
+/* Each row links a question to the slip that counts. Monetary-style right
+   alignment keeps the exact integer penalties and their subtotal comparable. */
+.question-ledger {
+  table-layout: fixed;
+  width: 100%;
+  border-collapse: collapse;
+  text-align: left;
+  margin-top: 24px;
   font-size: var(--body);
 }
-.result-lines li, .slip-totals div {
-  display: flex;
-  justify-content: space-between;
-  gap: 16px;
-  border-bottom: 1px solid var(--border);
-  padding-block: 8px;
+.question-ledger :is(th, td) { padding: 8px 8px 8px 0; border-bottom: 1px solid var(--border) }
+.question-ledger tr > :last-child { padding-right: 0 }
+.question-ledger th { font-weight: 600 }
+.question-ledger thead th { font-size: var(--small); border-color: var(--control) }
+.question-ledger thead th:first-child { width: 27% }
+.question-ledger thead th:nth-child(2) { width: 18% }
+.question-ledger thead th:nth-child(3) { width: 23% }
+.question-ledger thead th:last-child, .question-ledger .penalty { text-align: right }
+.question-ledger tbody th, .question-ledger .penalty, .slip-history b, .slip-totals b {
+  font: 500 var(--body)/1.5 var(--mono);
 }
-.result-lines b { flex-shrink: 0; }
-.result-lines span { text-align: right; }
-.slip-totals dd { margin: 0; font-weight: 700; }
+.question-ledger tbody .ungraded { color: var(--muted) }
+.question-ledger :is(.good, .miss) { font-weight: 600 }
+.question-ledger tfoot :is(th, td) { border-top: 2px solid var(--ink); border-bottom: none; padding-block: 16px 8px }
+.slip-totals {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px 16px;
+  margin: 8px 0 24px;
+  font-size: var(--small);
+}
+.slip-history { margin: 0 0 16px; list-style: none; padding: 0; border-top: 1px solid var(--control) }
+.slip-history li { display: flex; gap: 16px; justify-content: space-between; padding-block: 8px; border-bottom: 1px solid var(--border) }
+.slip-history b { flex: none }
+.slip-history span { text-align: right }
 
 @media (max-width: 960px) {
-  .results-lookup, .result-detail { gap: 32px; }
-  .results-lookup h1 { font-size: 2.5rem; }
+  .results-lookup, .result-detail { gap: 32px }
+  .results-lookup { grid-template-columns: repeat(2, minmax(0, 1fr)) }
 }
-@media (max-width: 720px) {
-  .team-results-page { margin-block: 32px; }
-  .results-lookup, .result-detail { grid-template-columns: 1fr; }
-  .results-lookup { gap: 24px; }
-  .results-lookup h1, .result-numbers strong { font-size: var(--title); }
-  #team-results-status { margin-top: 24px; }
-  .result-summary { padding-block: 16px; }
-  .result-summary h2 { font-size: var(--subhead); }
-  .result-detail { margin-top: 24px; }
-  .result-lines li, .slip-totals div { gap: 8px; }
+@media (max-width: 760px) {
+  .team-results-page { margin-block: 24px }
+  .results-lookup, .result-detail { grid-template-columns: 1fr; gap: 24px }
+  .result-summary { padding-block: 16px; gap: 16px }
+  .result-numbers p:last-child { padding: 8px 16px }
+  .result-numbers strong { font-size: 2.5rem }
+  #result-team { font-size: var(--title) }
+  #team-results-status { margin-top: 24px }
+  .result-detail { margin-top: 24px }
+  .awaiting-lookup { margin-block: 48px }
+  .awaiting-lookup .lookup-controls .btn { padding-inline: 16px }
+}
+@container (max-width: 22rem) {
+  .question-ledger, .question-ledger tbody th, .question-ledger .penalty { font-size: var(--small) }
+  .question-ledger :is(th, td) { padding-right: 4px }
+  .slip-history li { flex-wrap: wrap; gap: 8px }
+}
+@container (max-width: 17rem) {
+  .question-ledger thead { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden }
+  .question-ledger tr { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); border-block-end: 1px solid var(--border) }
+  .question-ledger :is(th, td) { border: 0; padding-block: 4px }
+  .question-ledger tbody tr:not(.ungraded) td:first-of-type::before { content: "Slip " }
+  .question-ledger tr > :last-child, .question-ledger tr > :nth-child(2) { text-align: right }
 }

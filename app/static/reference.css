@@ -1,13 +1,13 @@
 .reference-page { background: white; overflow-wrap: anywhere }
-.reference-heading { padding: 32px var(--gutter); background: var(--bg); color: var(--nav) }
-.reference-heading h1 { font: normal var(--title)/1.12 var(--serif); margin-bottom: 16px }
+.reference-heading { padding: 32px var(--gutter); background: var(--paper); color: var(--ink) }
+.reference-heading h1 { font: 700 3rem/1.05 var(--display); margin-bottom: 16px }
 .reference-heading p { margin-bottom: 8px }
 .reference-heading a { display: inline-block; padding-block: 8px }
 #swagger-ui .information-container, #reference .api-info { display: none }
 #swagger-ui .swagger-ui .wrapper { padding: 0 var(--gutter); max-width: none }
 #swagger-ui .opblock, #swagger-ui .opblock-summary { border-radius: 0; box-shadow: none }
 #swagger-ui .opblock-summary-path { min-width: 0; max-width: 100%; overflow-wrap: anywhere }
-#swagger-ui .opblock-tag { font: bold var(--subhead) Arial, sans-serif }
+#swagger-ui .opblock-tag { font: 600 var(--subhead) var(--sans) }
 #swagger-ui .opblock-summary-method { min-width: 72px; text-shadow: none; color: white; background: var(--nav) }
 #swagger-ui .opblock-summary-delete .opblock-summary-method { background: var(--red) }
 #swagger-ui .opblock-summary-post .opblock-summary-method { background: var(--green) }

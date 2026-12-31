@@ -87,7 +87,6 @@
     if (document.title !== pageTitle) document.title = pageTitle;
     setText($('#contest-name'), contestName);
     $('#contest-name').hidden = !status;
-    statusLine.hidden = offline;
     // Show a useful next step at capacity. Keep a drafted name visible if sign-up
     // closes while a team is typing or checking a submission.
     const unavailable = status && !offline && (!status.open || status.remaining <= 0)
@@ -97,15 +96,19 @@
     for (const field of document.querySelectorAll('#registration-form > :is(label,input,button,.field-help)')) {
       field.hidden = Boolean(unavailable);
     }
-    if (status && !offline) {
-      statusLine.classList.toggle('is-open', status.open && status.remaining > 0);
-      if (status.remaining <= 0) {
-        setText(statusLine, 'All team places are filled. Ask an organizer for help.');
-      } else if (!status.open) {
-        setText(statusLine, 'Registration is closed. Ask an organizer for help.');
-      } else {
-        setText(statusLine, `${status.remaining} team ${status.remaining === 1 ? 'place' : 'places'} available`);
-      }
+    const count = $('#registration-place-count'), label = $('#registration-place-label');
+    if (!status || offline) {
+      setText(statusLine, 'Team registration');
+      setText(count, '');
+      setText(label, offline ? 'Availability unknown' : 'Checking availability…');
+    } else if (!status.open || status.remaining <= 0) {
+      setText(statusLine, status.remaining <= 0 ? 'Registration full' : 'Registration closed');
+      setText(count, String(status.team_count));
+      setText(label, status.team_count === 1 ? 'team registered' : 'teams registered');
+    } else {
+      setText(statusLine, 'Register your team');
+      setText(count, String(status.remaining));
+      setText(label, status.remaining === 1 ? 'team place left' : 'team places left');
     }
     $('#connection-note').hidden = !offline;
     setText($('#connection-note'), receipt ? 'Offline. This number was saved on this device. Check with an organizer before collecting slips.' : 'Registration is offline. We’ll reconnect automatically.');
@@ -121,7 +124,7 @@
       setText($('#pending-message'), pendingMessage || 'We haven’t received confirmation yet. Check again to recover your team number.');
     }
     if (receipt) {
-      setText($('#team-number'), `Team ${record.receipt.team.id}`);
+      setText($('#assigned-number'), String(record.receipt.team.id));
       setText($('#receipt-name'), record.receipt.team.name);
       setText($('#receipt-state'), connected ? `Registered for ${contestName}` : 'Saved registration');
       $('#receipt-note').hidden = storageError || !connected;
@@ -155,7 +158,7 @@
     checking = true;
     try {
       const {response, data} = await request('/api/registration');
-      if (!response.ok || typeof data.contest_id !== 'string' || typeof data.contest_name !== 'string' || typeof data.open !== 'boolean' || !Number.isInteger(data.remaining)) throw new Error('Registration unavailable');
+      if (!response.ok || typeof data.contest_id !== 'string' || typeof data.contest_name !== 'string' || typeof data.open !== 'boolean' || !Number.isInteger(data.remaining) || !Number.isInteger(data.team_count)) throw new Error('Registration unavailable');
       status = data;
       connected = true;
     } catch { connected = false; }

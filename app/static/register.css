@@ -1,146 +1,175 @@
-body { overflow-wrap: anywhere; }
-h1 {
-  font: 400 3rem/1.08 var(--serif);
-  color: var(--nav);
-  text-wrap: balance;
-  letter-spacing: -.025em;
-}
-h2, label, .team-name { font-size: var(--subhead); line-height: 1.2; font-weight: 700; }
-:is(#registration-main, dialog) :is(h2 + p, p + p, h1 + p) { margin-top: 16px; }
-.button, .text-button {
-  min-height: 48px;
-  border: 0;
-  background: transparent;
-  font-weight: 700;
-  touch-action: manipulation;
-}
-.slip:focus { outline: none; box-shadow: none; }
-
-.registration-page {
-  min-height: 100vh;
-  min-height: 100svh;
+body { overflow-wrap: anywhere; background: var(--surface) }
+.registration-page, #registration-main {
   display: flex;
   flex-direction: column;
 }
-#registration-main {
-  width: min(960px, 100% - 2 * var(--gutter));
-  margin: 64px auto;
-}
-#registration-closed { border-top: 2px solid var(--nav); padding-top: 24px }
-#registration-closed h2 { color: var(--nav) }
-#registration-receipt {
-  background: #fffcf3 url("/static/branding/paper.webp") center / cover;
-  background-blend-mode: soft-light;
-  border-block: 2px solid var(--nav);
-  padding: 32px;
+.registration-page { min-height: 100svh }
+#registration-main { flex: 1 }
+.slip {
+  flex: 1;
+  display: grid;
+  grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+  grid-template-areas: "copy count";
   align-items: center;
 }
-#registration-receipt > div + div { border-left: 1px dashed var(--control); padding-left: 32px }
-#contest-name { color: var(--muted); }
-.slip {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  gap: 64px;
+.slip:focus, #registration-status:focus { outline: none; box-shadow: none }
+.registration-copy {
+  grid-area: copy;
+  width: min(480px, 100% - 2 * var(--gutter));
+  margin: 64px auto;
 }
-.slip p { max-width: 44ch; }
-#registration-status { color: var(--accent); font-weight: 700; }
-#registration-status.is-open { color: var(--green); }
-label { display: block; }
-input, .button {
-  border: 1px solid var(--control);
-  border-radius: var(--radius);
-  padding: 8px 16px;
-  background: var(--surface);
+#registration-status, .team-name, #pending-title, #stale-title, dialog h2 {
+  font: 700 clamp(2.5rem, 5vw, 3.5rem)/1.04 var(--display);
+  color: var(--ink);
+  text-wrap: balance;
 }
-input {
+#contest-name, .receipt-check { margin-top: 16px; font-weight: 600 }
+#signup-instructions, .receipt-check + p { margin-top: 24px }
+#registration-form { margin-top: 32px }
+#registration-closed p { max-width: 40ch }
+#registration-form label { display: block; font-weight: 700; }
+#team-name {
   display: block;
-  margin-top: 8px;
-  width: 100%;
+  margin: 8px 0;
   min-height: 56px;
+  width: 100%;
+  padding: 8px 16px;
+  border: 1px solid var(--control);
+  border-bottom: 2px solid var(--ink);
+  border-radius: 0;
+  color: var(--ink);
+  background: var(--surface);
   font-size: var(--subhead);
 }
-input[aria-invalid="true"] { border: 2px solid var(--accent); }
-input:disabled, .button:disabled, .text-button:disabled {
-  background: #edece7;
-  border-color: var(--border);
-  color: var(--muted);
-  cursor: not-allowed;
-}
-.field-help {
+#team-name[aria-invalid="true"] { border-color: var(--red) }
+.field-help, .text-button {
   font-size: var(--small);
+  line-height: 1.5;
   color: var(--muted);
   margin-top: 8px;
 }
-.slip .button { margin-top: 24px; }
-.button { display: inline-flex; align-items: center; justify-content: center; text-decoration: none; }
-.button-primary {
-  background: var(--nav);
-  border-color: var(--nav);
+.button, .text-button {
+  display: flex;
+  width: fit-content;
+  max-width: 100%;
+  align-items: center;
+  justify-content: center;
+  min-height: 48px;
+  border: 0;
+  background: transparent;
+  font-weight: 600;
+  touch-action: manipulation;
+}
+.button {
+  border: 1px solid var(--ink);
+  padding: 8px 24px;
+  color: var(--ink);
+  border-radius: var(--radius);
+  text-decoration: none;
+}
+.slip .button { margin-top: 24px }
+.button-primary, .button:enabled:hover {
   color: white;
+  background: var(--ink);
 }
-.button:not(:disabled):hover { background: var(--ink); color: white; }
-.text-button {
-  display: block;
-  margin-top: 8px;
-  padding: 8px 0;
-  font-size: var(--small);
-  color: var(--nav);
-  text-decoration: underline;
-  text-underline-offset: 4px;
+.button-primary:not(:disabled):hover { background: var(--accent); border-color: var(--accent); color: white }
+.text-button { padding: 8px 0; text-decoration: underline; text-underline-offset: .22em }
+.text-button:enabled:hover { color: var(--accent) }
+#team-name:disabled, .button:disabled {
+  background: var(--bg);
+  color: var(--muted);
+  border-color: var(--border);
 }
-.text-button:enabled:hover { color: var(--accent); }
+
+/* A single counterfoil carries the useful number at each step of registration. */
+.registration-count {
+  grid-area: count;
+  align-self: stretch;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 16px;
+  text-align: center;
+  padding: 48px 24px;
+  border-left: 2px dashed var(--ink);
+  background: var(--paper);
+  color: var(--ink);
+  font: 500 var(--subhead)/1.2 var(--mono);
+}
+.registration-count strong {
+  font: 700 clamp(7rem, 16vw, 16rem)/.88 var(--display);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -.035em;
+}
+.registration-count strong:empty { display: none }
+.receipt-check { display: flex; gap: 8px; align-items: center; color: var(--green) }
+.receipt-check svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2 }
+
+#stale-registration, #pending-recovery {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  justify-content: center;
+  gap: 24px;
+  width: min(560px, 100% - 2 * var(--gutter));
+  margin: 48px auto;
+}
+#pending-name { font: 500 var(--subhead)/1.3 var(--mono); margin-top: 16px }
 .connection-note, .error-message {
-  border-left: 4px solid;
-  margin: 0 0 32px;
-  padding-left: 16px;
-  color: var(--accent);
-  max-width: 68ch;
+  color: var(--red);
+  background: var(--red-bg);
+  padding: 16px var(--gutter);
 }
 #registration-error {
-  border: 0;
+  background: transparent;
   padding: 0;
   font-size: var(--small);
-  margin: 8px 0 0;
   scroll-margin: 16px;
 }
-#team-number {
-  font: 700 5rem/1 Arial, Helvetica, sans-serif;
-  letter-spacing: -.04em;
-  font-variant-numeric: tabular-nums;
-}
-.receipt-check { display: flex; gap: 8px; align-items: center; color: var(--green); font-weight: 700; }
-.receipt-check svg { width: 24px; height: 24px; flex: none; fill: none; stroke: currentColor; stroke-width: 2; }
 dialog {
-  width: min(480px, 100% - 32px);
-  background: var(--bg);
+  width: min(512px, 100% - 32px);
+  background: var(--surface);
   color: inherit;
-  border: 1px solid var(--nav);
-  border-radius: 4px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
   padding: 32px;
 }
-dialog::backdrop { background: #17283e80; }
-.dialog-team-number { color: var(--nav); font-weight: 700; }
-.dialog-actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 16px; }
+dialog::backdrop { background: rgb(0 0 0 / .5) }
+dialog h2 { font-size: var(--title) }
+dialog p { margin-top: 16px }
+.dialog-team-number { font: 500 var(--body)/1.5 var(--mono) }
+.dialog-actions { margin-top: 24px; display: flex; flex-wrap: wrap; gap: 16px }
 
-@media (max-width: 960px) {
-  .slip { gap: 40px; }
-  h1 { font-size: 2.5rem; }
-  #team-number { font-size: 4rem; }
-}
 @media (max-width: 720px) {
-  #registration-main { margin-block: 32px; }
-  #registration-main #registration-status { margin-top: 8px; }
-  .slip { grid-template-columns: 1fr; gap: 32px; }
-  .slip .button, .dialog-actions .button { width: 100%; }
-  .slip p { max-width: none; }
-  h1 { font-size: var(--title); }
-  #team-number { font-size: 3.5rem; }
-  #registration-receipt { padding: 24px 16px; gap: 24px }
-  #registration-receipt > div + div { padding: 24px 0 0; border-left: 0; border-top: 1px dashed var(--control) }
-  dialog { padding: 24px; }
+  .slip {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto 1fr;
+    grid-template-areas: "count" "copy";
+    align-items: start;
+  }
+  .registration-count {
+    padding: 16px var(--gutter);
+    flex-direction: row;
+    flex-wrap: wrap;
+    justify-content: flex-start;
+    gap: 8px 16px;
+    border: none;
+    border-bottom: 2px dashed var(--ink);
+    font-size: var(--body);
+    text-align: left;
+  }
+  .registration-count strong { font-size: 3.5rem }
+  #team-number { font-size: var(--title) }
+  #team-number strong { font-size: clamp(4rem, 20vw, 6rem) }
+  .registration-copy { margin-block: 32px }
+  #signup-instructions, .receipt-check + p { margin-top: 16px }
+  #registration-form { margin-top: 24px }
+  .button { width: 100% }
+  dialog { padding: 24px }
 }
 @media (prefers-reduced-motion: no-preference) {
-  .button { transition: background-color 120ms; }
-  .receipt-check path { stroke-dasharray: 22; animation: confirm 240ms ease-out; }
-  @keyframes confirm { from { stroke-dashoffset: 22; } }
+  .button { transition: background-color 120ms }
+  .receipt-check path { stroke-dasharray: 22; animation: confirm 240ms ease-out }
+  @keyframes confirm { from { stroke-dashoffset: 22 } }
 }

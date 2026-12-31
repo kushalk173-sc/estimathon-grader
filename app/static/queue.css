@@ -1,85 +1,187 @@
-/* Put the size of the waiting tray beside the action that takes its first slip. */
-#queue-stats {
-  display: inline-flex;
-  align-items: baseline;
-  gap: 8px;
-  margin-right: 8px;
-  font-size: var(--small);
-  color: var(--muted);
-}
-#queue-stats strong {
-  font-size: var(--title);
-  line-height: 1;
-  font-variant-numeric: tabular-nums;
-  color: var(--nav);
-}
-#queue-own-claim .notice { margin-bottom: 16px; justify-content: space-between }
-#queue-note-link .btn { margin-block: 0 16px }
-
-/* Keep the identifiers in the same order and on the same line as the paper. */
+/* The two writing lines follow the identifiers on the printed slip.
+   The perforation separates intake from the tally kept at the desk. */
 .queue-intake-grid {
-  grid-template-columns: minmax(0, 3fr) minmax(256px, 2fr);
-  gap: 48px;
-  align-items: center;
-  border-top: 2px solid var(--nav);
-  padding: 24px 0;
+  display: grid;
+  grid-template-columns: minmax(0, 2fr) minmax(288px, 1fr);
+  align-items: stretch;
+  gap: 0;
 }
 .queue-intake-grid > *, #intake-form > * { min-width: 0 }
+.queue-slip {
+  display: grid;
+  align-content: center;
+  background: var(--paper);
+  padding: 32px;
+}
 #intake-form {
   display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr)) auto;
-  gap: 16px;
+  grid-template-columns: repeat(2,minmax(0,1fr)) auto;
   align-items: end;
-  margin-top: 16px;
+  gap: 24px;
 }
-#intake-form .btn { min-height: 48px }
-.queue-tools { padding-left: 32px; border-left: 1px solid var(--border) }
-.queue-tools .optional-scanner { margin: 0 }
-.queue-tools summary { min-height: 48px; padding-block: 12px; color: var(--nav) }
-.queue-tools summary:hover { text-decoration: underline }
-.queue-tools .guide-list, #intake-scan-form { margin: 8px 0 16px }
+#intake-form label { font-weight: 600 }
+#intake-form input {
+  border: none;
+  border-bottom: 2px solid var(--nav);
+  border-radius: 0;
+  background: #fff8;
+  color: var(--ink);
+  font: 500 1.5rem/1 var(--mono);
+  min-height: 56px;
+}
+#intake-form input:focus { background: var(--surface) }
+#intake-form input:disabled { background: #fff4; border-color: var(--control) }
+#intake-form .btn { min-height: 56px; padding-inline: 24px; font-size: var(--body) }
 #intake-readback .notice {
-  margin-top: 16px;
-  border-left: 4px solid;
-  color: var(--green);
-  background: var(--green-bg);
+  background: transparent;
+  padding: 16px 0 0;
+  color: var(--nav);
 }
+#intake-readback .notice > div { display: flex; flex-wrap: wrap; gap: 0 16px; align-items: baseline }
+#intake-readback strong { font: 500 var(--body)/1.5 var(--mono) }
+.queue-tally {
+  background: var(--surface);
+  border-block: 1px solid var(--border);
+  border-right: 1px solid var(--border);
+  border-left: 2px dashed var(--control);
+  padding: 16px 24px;
+  display: grid;
+  align-content: center;
+  text-align: center;
+}
+#queue-stats {
+  display: grid;
+  grid-template-columns: repeat(2,minmax(0,1fr));
+  color: var(--muted);
+  font-size: var(--small);
+  font-weight: 600;
+}
+#queue-stats span + span { border-left: 1px solid var(--border) }
+#queue-stats strong {
+  display: block;
+  color: var(--nav);
+  font: 700 3rem/1 var(--display);
+  font-variant-numeric: tabular-nums;
+  margin-bottom: 8px;
+}
+#queue-stats span:first-child strong { color: var(--accent) }
+.queue-tally .btn {
+  margin-top: 8px;
+  background: transparent;
+  border: 0;
+  text-decoration: underline;
+  text-underline-offset: 4px;
+}
+#queue-next { justify-self: center }
+#queue-own-claim small { overflow-wrap: anywhere }
+#queue-note-link .btn { margin: 0 0 16px }
 
-/* Each total doubles as its status filter, keeping the first waiting paper in view. */
-.queue-register .toolbar { align-items: center }
-#queue-filter { gap: 8px }
-#queue-filter button { font-variant-numeric: tabular-nums }
-#queue-filter button span { font-weight: normal }
-#queue-search-hint { margin-top: 8px }
+/* Keep less frequent scanner and paper handling tasks within keyboard reach. */
+.queue-tools { grid-column: 1/-1; display: flex; align-items: start; flex-wrap: wrap; gap: 0 24px; margin-block: 8px 24px }
+.queue-tools details, .paper-shortcuts details { margin: 0; min-width: 0; max-width: 100% }
+.queue-tools details[open], .paper-shortcuts details[open] { flex-basis: min(100%, 600px) }
+.queue-tools summary, .paper-shortcuts summary { color: var(--ink); min-height: 44px; padding-block: 12px; font-weight: 600 }
+.queue-tools summary:hover, .paper-shortcuts summary:hover { text-decoration: underline }
+.queue-tools .guide-list, #intake-scan-form { margin: 8px 0 16px }
+.queue-tools .step { font: 500 var(--body) var(--mono) }
+
+/* These totals count all records, including submissions graded directly. */
+.queue-register.panel { border-top: none }
+.queue-register .toolbar { align-items: end; padding: 0; gap: 16px 24px; border-bottom: 1px solid var(--nav) }
+#queue-filter { gap: 8px 32px }
+#queue-filter button {
+  background: transparent;
+  border: none;
+  border-bottom: 4px solid transparent;
+  padding: 12px 0;
+  min-height: 48px;
+  color: var(--muted);
+  font-weight: 600;
+}
+#queue-filter button:hover { color: var(--ink); border-color: var(--control) }
+#queue-filter button[aria-pressed=true] { color: var(--ink); border-color: var(--accent) }
+#queue-filter span { font: 500 var(--small)/1 var(--mono); margin-left: 4px }
+.queue-register .search-box {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  padding-bottom: 16px;
+  flex: 1 1 280px;
+}
+.queue-register .search-box label { margin: 0; flex: none }
+#queue-table .empty { padding-block: 32px }
+#queue-table .empty h3 { font: 600 var(--subhead)/1.25 var(--sans) }
 #queue-table .empty .btn { margin-top: 16px }
 #queue-table .table-wrap th:first-child { width: 20% }
 #queue-table .table-wrap th:last-child { width: 24% }
 #queue-table .table-wrap tr:focus-within { background: var(--surface) }
-#queue-table td:first-child strong { color: var(--nav); font-variant-numeric: tabular-nums }
-#queue-table .actions .btn-ghost { color: var(--muted) }
-#queue-table .actions .btn-ghost:is(:hover, :focus-visible) { color: var(--red); background: var(--red-bg) }
+#queue-table td:first-child strong { font: 500 var(--body)/1.5 var(--mono); color: var(--ink) }
+#queue-table td:first-child small { margin-top: 4px }
+.queue-status { font-weight: 600 }
+.queue-status[data-state=graded] { color: var(--green) }
+.queue-status[data-state=waiting], .queue-status[data-state=review] { color: var(--accent) }
+#queue-table .actions { gap: 0 16px }
+#queue-table .actions .btn, .paper-shortcuts > .btn, #grade-selection .btn {
+  background: none;
+  padding-inline: 0;
+  border: 0;
+  text-align: left;
+}
+#queue-table .actions .btn:hover, .paper-shortcuts > .btn:hover, #grade-selection .btn:hover { text-decoration: underline }
+#queue-table .actions .btn-ghost { font-weight: 400; color: var(--muted) }
+#queue-table .actions .btn-ghost:is(:hover, :focus-visible) { color: var(--red) }
+
+/* Keep identity visible when a grader sets aside or resumes a paper. */
+.paper-shortcuts { gap: 0 24px; margin-top: 8px }
+#grade-selection:has([data-action="queue-release"]) + .paper-shortcuts [data-action="claim-next"] { display: none }
+.paper-shortcuts > .btn:disabled { color: var(--muted); font-weight: 400; text-decoration: none }
+#grade-selection .selected-paper:not(.selected-paper-stale), #queue-paper-id {
+  color: var(--nav);
+  background: var(--paper);
+  padding: 16px;
+}
+#grade-selection .selected-paper .actions { gap: 16px }
+#queue-paper-id strong, #grade-selection .selected-paper strong {
+  display: block;
+  font: 500 var(--body)/1.5 var(--mono);
+  margin-bottom: 4px;
+}
+#queue-paper-id { font-size: var(--small) }
+#queue-action-form .setup-intro { margin-block: 16px }
+#queue-action-form .form-footer { margin-top: 16px }
+dialog:has(#queue-action-form) .panel-head { padding: 0; border: 0; align-items: start }
+dialog:has(#queue-action-form) h2 { font: 700 var(--title)/1.1 var(--display) }
+dialog:has(#queue-action-form) .btn-icon { flex: none }
 
 @container (max-width: 940px) {
   #queue-table .table-wrap td:empty { display: none }
-  #queue-table .table-wrap td:first-child::before { display: none }
-  #queue-table .table-wrap td:first-child strong { font-size: var(--body) }
-  #queue-table .table-wrap td:last-child::before { display: none }
+  #queue-table .table-wrap td:first-child::before, #queue-table .table-wrap td:last-child::before { display: none }
   #queue-table .table-wrap td:last-child { align-self: end }
+  #queue-table .table-wrap td::before { font-family: var(--sans) }
 }
-@media (max-width: 960px) {
-  .queue-register .search-box { max-width: none; flex-basis: 100% }
-  .queue-intake-grid { grid-template-columns: minmax(0, 1fr); gap: 8px; padding-block: 16px }
-  .queue-tools { padding-left: 0; border-left: 0 }
+@media (max-width: 1040px) {
+  .queue-slip { padding: 24px }
+  #intake-form { gap: 16px }
+  #intake-form .btn { padding-inline: 16px }
+  #queue-filter { gap: 8px 16px }
 }
-@media (max-width: 680px) {
-  #queue-stats strong { font-size: var(--subhead) }
-  #queue-filter { display: grid; width: 100%; grid-template-columns: repeat(3, minmax(0,1fr)) }
-  #queue-filter [data-status="review"] { grid-column: span 2 }
-  #queue-filter button { padding-inline: 8px; flex-wrap: wrap; row-gap: 0 }
+@media (max-width: 880px) {
+  .queue-intake-grid { grid-template-columns: minmax(0,1fr) }
+  .queue-tally { padding: 16px; border: 1px solid var(--border); border-top: 2px dashed var(--control) }
+  #queue-stats span { display: flex; justify-content: center; align-items: center; gap: 8px; flex-wrap: wrap }
+  #queue-stats strong { font-size: var(--title); margin: 0 }
+  .queue-register .search-box { flex-basis: 100%; max-width: none }
+  #queue-filter { width: 100%; justify-content: space-between }
 }
-@media (max-width: 496px) {
-  #intake-form { grid-template-columns: repeat(2, minmax(0, 1fr)) }
-  #intake-form .btn { grid-column: 1 / -1 }
-  .page-heading .actions:has(#queue-next) { display: contents }
-  #queue-next { width: 100% }
+@media (max-width: 600px) {
+  #intake-form { grid-template-columns: repeat(2,minmax(0,1fr)) }
+  #intake-form .btn { grid-column: 1/-1; min-height: 48px }
+  .queue-slip, .queue-tally { padding: 16px }
+  #intake-form input { font-size: var(--subhead); min-height: 48px; padding: 8px }
+  .queue-tools { gap: 0 16px; margin-bottom: 16px }
+  #queue-filter { gap: 8px }
+  #queue-filter button { font-size: var(--small); padding: 8px 0 }
+  #queue-filter span { display: block; margin: 8px 0 0 }
+  #queue-action-form .form-footer { flex-direction: column-reverse; align-items: stretch; gap: 8px }
+  .paper-shortcuts > .btn { flex-grow: 0 }
 }

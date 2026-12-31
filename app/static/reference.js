@@ -23,8 +23,8 @@ if (consoleRoot) {
   Redoc.init('/openapi.json', {
     hideDownloadButton: true,
     theme: {
-      colors: { primary: { main: '#143563' } },
-      typography: { fontFamily: 'Arial, sans-serif', headings: { fontFamily: 'Georgia, serif' } },
+      colors: { primary: { main: '#142637' } },
+      typography: { fontFamily: '"IBM Plex Sans", sans-serif', headings: { fontFamily: '"Barlow Condensed", sans-serif', fontWeight: '700' } },
       rightPanel: { backgroundColor: '#17283e' }
     }
   }, reference, nameOperations);

@@ -9,8 +9,7 @@ function publicHeader() {
     .map(([path,text])=>`<a href="${path}">${text}</a>`).join('');
   return `<header class="site-header">
     <a class="site-brand" href="/" aria-label="Estimathon home">
-      <img class="estimathon-logo" src="/static/branding/estimathon.webp" alt="Estimathon">
-      <img class="apex-logo" src="/static/branding/apex-fund.webp" alt="Apex Fund">
+      <img src="/static/favicon.svg" alt="" width="36" height="36">Estimathon
     </a>
     <button type="button" id="contest-menu" aria-controls="contest-links" aria-expanded="false">Menu</button>
     <nav id="contest-links" aria-label="Contest">${links}</nav>
@@ -19,6 +18,10 @@ function publicHeader() {
 
 function siteFooter() {
   return `<footer class="site-footer"><span>© ${new Date().getFullYear()} Apex Fund</span>
+    <a class="partners" href="/" aria-label="Estimathon and Apex Fund home">
+      <img src="/static/branding/estimathon.webp" alt="Estimathon">
+      <img src="/static/branding/apex-fund.webp" alt="Apex Fund">
+    </a>
     <a href="/privacy">Privacy</a><a href="/terms">Terms</a></footer>`;
 }
 

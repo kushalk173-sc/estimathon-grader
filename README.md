@@ -8,7 +8,7 @@ Run a paper-slip Estimathon from one computer. Graders enter intervals from thei
 
 | Open this path on your host | Who uses it |
 | --- | --- |
-| `/` | Staff sign in here. Anyone can try the interactive practice slip on the sign-in page without saving a grade. |
+| `/` | Staff sign in here. Drag either end of the sample interval or type both estimates to see the grade. Practice here leaves the contest unchanged. |
 | `/register` | One person per team enters a name to receive a team number while sign-up is open. |
 | `/scoreboard` | The projector shows question results, the round clock and final rankings. |
 | `/team-results` | Teams look up their scores and the status of submitted slips. |
@@ -44,9 +44,11 @@ Imports can replace teams and answers before grading or paper intake begins. Bac
 
 ## Enter slips quickly
 
-Use **Find a team by name** to fill in the team number. Picking the same team preserves your entry. Changing teams asks before discarding a partial slip. In the full workspace, enable **Play a stamp sound after saving a slip** for a short confirmation when the desk receives a successful save. Sound starts off at each sign-in.
+Use **Find a team by name or number** to fill in the team number. Picking the same team preserves your entry. Changing teams asks before discarding a partial slip. In the full workspace, enable **Sound on save** for a short confirmation when the desk receives a successful save. Sound starts off at each sign-in.
 
-Search the log or queue for `Team 1`, `Slip 4` or `Q7` to match those numbers exactly. A plain integer means a team number. The setup page’s **Jump to** selector goes directly to the clock, invitations, rules or paper tools. Unsaved rule edits stay in this tab while switching views and clear on reload, sign-out or a contest change.
+Search the log or queue for `Team 1`, `Slip 4` or `Q7` to match those numbers exactly. A plain integer means a team number. Filter the log by counting slips, superseded slips, misses, corrections or the slips you graded in this session. In **Audit grid**, choose a question to compare the counted intervals across teams.
+
+Use the links in **Contest setup** or the **Jump to** selector on a phone to reach the clock, invitations, rules or paper tools. Unsaved rule edits stay in this tab while switching views and clear on reload, sign-out or a contest change.
 
 Graders start in **Entry only** mode with the entry form, last saved grade, errors, connection status and undo together. Choose **Workspace** for the queue, submission log and other tools. Organizers start in the workspace and can also choose **Entry only**.
 

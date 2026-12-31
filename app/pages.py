@@ -1,6 +1,7 @@
 """Read-only event information, also available when JavaScript is disabled."""
 
 from datetime import date
+import re
 
 from fastapi.openapi.docs import get_swagger_ui_oauth2_redirect_html
 from fastapi.responses import HTMLResponse
@@ -51,7 +52,17 @@ PAGES = {
 
 def information_page(key, status=200):
     title, description, content = PAGES[key]
-    return page(title, description, f"<h1>{title}</h1>{content}", status=status)
+    if key == "missing":
+        body = f'<div class="missing-number" aria-hidden="true">[404]</div><article class="missing"><h1>{title}</h1>{content}</article>'
+    else:
+        links = []
+        for i, section in enumerate(re.findall(r"<h2>(.*?)</h2>", content), start=1):
+            anchor = f"section-{i}"
+            links.append(f'<li><a href="#{anchor}"><b>{i:02}</b>{section}</a></li>')
+            content = content.replace(f"<h2>{section}", f'<h2 tabindex="-1" id="{anchor}">{section}')
+        body = (f'<div class="index"><h1>{title}</h1><nav aria-label="On this page">'
+                f'<ol>{"".join(links)}</ol></nav></div><article>{content}</article>')
+    return page(title, description, body, status=status)
 
 
 def page(title, description, content, *, status=200, style="", body_class="info-page"):
@@ -60,6 +71,7 @@ def page(title, description, content, *, status=200, style="", body_class="info-
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="theme-color" content="#142637">
   <title>{title} · Estimathon</title>
   <meta name="description" content="{description}">
   <link rel="icon" href="/static/favicon.svg">
@@ -71,8 +83,7 @@ def page(title, description, content, *, status=200, style="", body_class="info-
   <a class="skip-link" href="#main">Skip to content</a>
   <header class="site-header" data-public-header>
     <a class="site-brand" href="/" aria-label="Estimathon home">
-      <img class="estimathon-logo" src="/static/branding/estimathon.webp" alt="Estimathon">
-      <img class="apex-logo" src="/static/branding/apex-fund.webp" alt="Apex Fund">
+      <img src="/static/favicon.svg" alt="" width="36" height="36">Estimathon
     </a>
     <a href="/">Grading desk</a>
   </header>

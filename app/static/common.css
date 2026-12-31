@@ -1,29 +1,52 @@
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-weight: 400; font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-400-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-weight: 600; font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-600-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Sans"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/static/fonts/ibm-plex-sans-latin-700-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "IBM Plex Mono"; font-style: normal; font-weight: 500; font-display: swap;
+  src: url("/static/fonts/ibm-plex-mono-latin-500-normal.woff2") format("woff2");
+}
+@font-face {
+  font-family: "Barlow Condensed"; font-style: normal; font-weight: 700; font-display: swap;
+  src: url("/static/fonts/barlow-condensed-latin-700-normal.woff2") format("woff2");
+}
+
 :root {
   color-scheme: light;
-  --bg: #faf8f1;
+  --bg: #fffef9;
   --surface: #fff;
-  --ink: #17283e;
-  --nav: #143563;
-  --muted: #536071;
-  --border: #c9d0d6;
-  --control: #748399;
-  --accent: #ae361f;
-  --peach: #ffba97;
+  --ink: #142637;
+  --nav: #142637;
+  --muted: #4c5962;
+  --border: #ced1cb;
+  --control: #78827f;
+  --accent: #a5350e;
+  --paper: #ffda70;
+  --peach: var(--paper);
   --green: #176344;
   --green-bg: #e4f3ea;
   --red: #992a22;
   --red-bg: #fff0eb;
   --amber: #794a03;
   --amber-bg: #fff2d2;
-  --radius: 3px;
+  --radius: 0;
   --small: .875rem;
   --body: 1rem;
   --subhead: 1.25rem;
   --title: 2rem;
-  --serif: Georgia, "Times New Roman", serif;
-  --mono: Consolas, "Liberation Mono", monospace;
+  --sans: "IBM Plex Sans", Arial, sans-serif;
+  --display: "Barlow Condensed", Impact, sans-serif;
+  --mono: "IBM Plex Mono", Consolas, "Liberation Mono", monospace;
   --gutter: clamp(16px, 4vw, 64px);
-  font: 100%/1.5 Arial, Helvetica, sans-serif;
+  font: 100%/1.5 var(--sans);
   color: var(--ink);
   background: var(--bg);
 }
@@ -40,34 +63,57 @@ main[tabindex="-1"]:focus { outline: none; box-shadow: none }
 .skip-link { position: fixed; z-index: 20; left: 16px; top: 16px; transform: translateY(-200%); background: white; padding: 8px 16px }
 .skip-link:focus { transform: none }
 .offscreen, .sr-only { position: absolute; width: 1px; height: 1px; clip-path: inset(50%); overflow: hidden; white-space: nowrap; padding: 0; margin: -1px; border: 0 }
-.site-header, .site-footer { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px; padding: 16px var(--gutter); font-size: var(--small) }
-.site-header { justify-content: space-between; background: white; border-bottom: 1px solid var(--border); font-weight: 700 }
-.site-brand { display: inline-flex; align-items: center; gap: 16px; text-decoration: none; flex: none }
-.site-brand img { display: block; height: auto; object-fit: contain }
-.site-brand .estimathon-logo { width: 56px }
-.site-brand .apex-logo { width: 96px; border-left: 1px solid var(--border); padding-left: 16px }
-.site-footer { color: var(--muted); border-top: 1px solid var(--border); margin-top: auto }
-.site-footer span:first-child { margin-right: auto }
-.site-footer a, .site-header a:not(.site-brand) { display: inline-flex; align-items: center; min-height: 44px }
-.info-page { display: flex; flex-direction: column; min-height: 100dvh }
-.info-page main { width: min(100% - 2 * var(--gutter), 688px); margin: clamp(32px,7vw,80px) auto; overflow-wrap: anywhere }
-.info-page h1 { font: normal clamp(2rem,5vw,3rem)/1.08 var(--serif); color: var(--nav); padding-bottom: 24px; border-bottom: 2px solid }
-.info-page h2 { font-size: var(--subhead); margin: 32px 0 8px }
-.info-page p { line-height: 1.65; margin: 16px 0 }
+/* The bracket stands for the two ends of a submitted interval. */
+.site-header, .site-footer {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px 24px;
+  padding: 16px var(--gutter); font: 400 var(--small)/1.4 var(--sans);
+}
+.site-header { justify-content: space-between; font-weight: 600; font-size: var(--body); border-bottom: 1px solid var(--border) }
+.site-brand, .wordmark { display: inline-flex; align-items: center; gap: 8px; font: 700 2rem/1 var(--display); text-decoration: none; color: var(--ink) }
+.site-brand img, .wordmark img { width: 36px; height: 36px }
+.site-footer { color: var(--muted); margin-top: auto }
+.site-footer .partners { order: -1; display: inline-flex; gap: 12px; align-items: center; min-height: 44px }
+.partners img { width: auto; height: 40px }
+.partners img:last-child { height: 32px; padding-left: 12px; border-left: 1px solid var(--border) }
+.site-footer span { margin-right: auto }
+.site-footer a, .site-header a { display: inline-flex; align-items: center; min-height: 44px }
+.info-page { min-height: 100dvh; display: flex; flex-direction: column }
+.info-page main {
+  width: min(1120px,100% - 2 * var(--gutter)); margin: clamp(40px,6vw,88px) auto; overflow-wrap: anywhere;
+  display: grid; grid-template-columns: minmax(0, 2fr) minmax(0, 3fr); gap: 64px; align-items: start;
+}
+.info-page h1 { font: 700 clamp(3rem, 5.4vw, 5rem)/1 var(--display); color: var(--ink); text-wrap: balance }
+.info-page h2 { font: 600 var(--subhead)/1.25 var(--sans); margin: 40px 0 8px; scroll-margin-top: 24px }
+.info-page h2:first-child { margin-top: 8px }
+.info-page p { line-height: 1.65; margin: 8px 0 16px }
+.info-page .index { position: sticky; top: 32px }
+.info-page ol { margin: 32px 0 0; padding: 0; list-style: none }
+.info-page ol a { display: inline-flex; min-height: 44px; align-items: center; gap: 16px; text-decoration: none }
+.info-page ol a:hover { text-decoration: underline }
+.info-page ol b { font: 500 var(--small) var(--mono); background-color: var(--paper); padding: 2px 4px }
+.info-page .missing-number { font: 700 clamp(7rem, 16vw, 14rem)/.9 var(--display); color: var(--ink); text-align: center; background: var(--paper); padding-block: 32px }
+.info-page .missing a { display: inline-flex; min-height: 44px; align-items: center }
+@media (max-width: 840px) {
+  .info-page main { display: block; max-width: 650px }
+  .info-page .index { position: static }
+  .info-page ol { display: none }
+  .info-page article { margin-top: 32px }
+  .info-page .missing-number { max-width: 360px }
+}
 @media (max-width: 600px) {
-  .site-brand { gap: 8px }
-  .site-brand .estimathon-logo { width: 44px }
-  .site-brand .apex-logo { width: 80px; padding-left: 8px }
+  .site-brand, .wordmark { font-size: 1.625rem }
+  .site-brand img, .wordmark img { width: 32px; height: 32px }
   .site-footer { gap: 0 16px }
+  .site-footer .partners { flex-basis: 100%; margin-bottom: 8px }
 }
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation: none !important; transition: none !important; scroll-behavior: auto !important }
 }
-#contest-menu { display: none; border-radius: var(--radius); border: 1px solid var(--control); background: white; color: var(--nav); min-height: 44px; font: inherit; padding: 8px 16px }
-#contest-links { display: flex; gap: 24px; align-items: center }
+#contest-menu { display: none; border-radius: var(--radius); border: 1px solid var(--control); background: transparent; color: var(--nav); min-height: 44px; font: 600 var(--small) var(--sans); padding: 8px 16px }
+#contest-links { display: flex; gap: 32px; align-items: center }
 #contest-links a { text-decoration: none }
 #contest-links a:hover { color: var(--accent); text-decoration: underline }
-@media (max-width: 720px) {
+@media (max-width: 800px) {
   .site-header { padding-block: 8px }
   #contest-menu { display: inline-flex; align-items: center }
   #contest-links { width: 100%; gap: 0 16px; flex-wrap: wrap }

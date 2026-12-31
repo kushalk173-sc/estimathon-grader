@@ -29,6 +29,68 @@ def check_menu(page, selector):
         button.click()
 
 
+def check_ticks(page, endpoint):
+    ticks = page.locator(".ruler-ticks span:visible")
+    expect(ticks.first).to_have_text("0")
+    expect(ticks.last).to_have_text(endpoint)
+    assert ticks.evaluate_all("""labels => {
+        let right = 0;
+        return labels.every(label => {
+            const text = document.createRange();
+            text.selectNodeContents(label);
+            const box = text.getBoundingClientRect();
+            const fits = text.getClientRects().length === 1 && box.left >= right && box.right <= innerWidth;
+            right = box.right;
+            return fits;
+        });
+    }"""), (page.viewport_size, ticks.all_text_contents())
+
+
+def drag_thumb(page, side, fraction):
+    # The ranges overlap. Start on the real handle, including its vertical offset
+    # when the interval is too narrow to fit both handles on the same line.
+    slider = page.locator(f"#drag-{side}")
+    slider.scroll_into_view_if_needed()
+    axis = page.locator(".practice-axis").bounding_box()
+    box = slider.bounding_box()
+    position = slider.evaluate("el => (el.valueAsNumber - el.min) / (el.max - el.min)")
+    y = box["y"] + box["height"] / 2
+    page.mouse.move(axis["x"] + position * axis["width"], y)
+    page.mouse.down()
+    page.mouse.move(axis["x"] + fraction * axis["width"], y, steps=8)
+    page.mouse.up()
+    end = slider.evaluate("el => (el.valueAsNumber - el.min) / (el.max - el.min)")
+    assert abs(end - fraction) * axis["width"] <= 2, (side, end, fraction)
+    expect(page.locator(f"#practice-{side}")).to_have_value(slider.input_value())
+
+
+def check_ruler(page):
+    page.evaluate("document.fonts.ready")
+    check_ticks(page, "16,000")
+    low, high = page.locator("#drag-low"), page.locator("#drag-high")
+    drag_thumb(page, "low", .25)
+    expect(high).to_have_value("12000")
+    low_value = low.input_value()
+    drag_thumb(page, "high", .55)
+    expect(low).to_have_value(low_value)
+    expect(page.locator("#practice-verdict")).to_have_text("Miss")
+
+    page.locator("#practice-high").fill("10080")
+    page.locator("#practice-low").fill("10080")
+    expect(low).to_have_value("10080")
+    expect(high).to_have_value("10080")
+    expect(page.locator("#practice-verdict")).to_contain_text("ratio 1")
+    low.press("ArrowLeft")
+    high.press("ArrowRight")
+    expect(page.locator("#practice-low")).to_have_value("10079")
+    expect(page.locator("#practice-high")).to_have_value("10081")
+    drag_thumb(page, "low", .35)
+    expect(high).to_have_value("10081")
+    page.locator("#practice-high").fill("999999")
+    expect(high).to_have_value("999999")
+    check_ticks(page, "1,000,000")
+
+
 def main():
     with server() as (app, url, api), sync_playwright() as playwright:
         browser = launch_browser(playwright)
@@ -46,6 +108,8 @@ def main():
             for path in ("/", "/register", "/team-results", "/privacy", "/terms", "/unknown"):
                 page.goto(url + path)
                 check_menu(page, "#contest-menu")
+                if path == "/":
+                    check_ruler(page)
                 check_layout(page)
                 paths.update(page.locator("a[href^='/']").evaluate_all("els => els.map(el => el.pathname)"))
         for path,selector in [("/docs",".opblock-summary"),("/redoc","#reference .redoc-wrap")]:

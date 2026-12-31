@@ -50,7 +50,11 @@ try { session = JSON.parse(localStorage.getItem('estimathon.session') || 'null')
 }
 if (!session?.token || !session?.name) session = null;
 let state = null;
-let view = (location.hash.slice(1) || 'grade');
+function currentView() {
+  if (location.hash.startsWith('#setup-')) return 'setup';
+  return location.hash.slice(1) || 'grade';
+}
+let view = currentView();
 let busy = false;
 let polling = false;
 let lastReadback = null;
@@ -68,8 +72,10 @@ let answerReloading = 0;
 let toastTimer, toastHandler;
 let paperDownloads = null;
 let paperDownloadGeneration = 0;
+let logFilter='all';
 let logSearch = '';
 let rulesDraft = null;
+let auditQuestion='';
 let auditSearch = '';
 let connection = null;
 let lastBoard = null;
@@ -322,6 +328,7 @@ function signedOut(message = '') {
   state = null;
   toggleStampSound(false);
   rulesDraft = null;
+  logFilter='all';logSearch='';auditSearch='';auditQuestion='';
   lastReadback = null;
   teamNameDraft='';teamDraftContestId=null;lastTeamAdded=null;registrationStatus=null;answerDraft=null;answerRequest++;registrationRequest++;
   stateEpoch++;
@@ -442,7 +449,7 @@ function renderLogin() {
     <main id="main" tabindex="-1" class="login-layout">
       <div class="sign-in">
         <h1>Grading desk</h1>
-        <p>Sign in with the code from your organizer.</p>
+        <p>Your organizer supplies the access code.</p>
         <form id="login-form">
           <div>
       <label for="grader-name">Your name</label>
@@ -457,52 +464,82 @@ function renderLogin() {
         <a class="practice-jump" href="#practice">Try a practice slip ↓</a>
       </div>
       <section id="practice" tabindex="-1" class="practice" aria-labelledby="practice-title">
-        <div class="practice-paper">
-          <div class="practice-heading">
-      <h2 id="practice-title">Practice slip</h2><span>№ 09</span></div>
-          <div class="practice-row"><span>Team <b>12</b></span><span>Question <b>07</b></span></div>
-          <p class="practice-question">How many minutes are in a week?</p>
-          <div class="practice-bounds">
-            <div>
-      <label for="practice-low">Minimum</label>
-      <input id="practice-low" inputmode="numeric" type="number" min="1" max="999999" value="5000"></div>
-            <div>
-      <label for="practice-high">Maximum</label>
-      <input id="practice-high" inputmode="numeric" type="number" min="1" max="999999" value="12000"></div>
+        <div class="practice-inner">
+          <h2 id="practice-title">How many minutes <br>are in a week?</h2>
+          <p id="practice-help">Drag the ends of the interval or type your estimates.</p>
+          <div class="practice-axis" data-limit="16000">
+            <div class="ruler-ticks" aria-hidden="true"></div>
+            <div class="ruler-interval" aria-hidden="true"></div>
+            <div class="ruler-answer"><span>Answer <b>10,080</b></span></div>
+            <input type="range" id="drag-low" aria-label="Adjust minimum" min="1" max="16000" value="5000">
+            <input type="range" id="drag-high" aria-label="Adjust maximum" min="1" max="16000" value="12000">
           </div>
-          <div class="practice-axis" aria-hidden="true"><span></span><i></i></div>
-          <div class="practice-result">
-      <div>Answer <b>10,080</b></div><output for="practice-low practice-high" id="practice-verdict"></output></div>
-          <p class="practice-help">Edit either bound. Practice slips aren’t saved.</p>
+          <div class="practice-bounds">
+            <div><label for="practice-low">Minimum</label>
+              <input id="practice-low" inputmode="numeric" type="number" min="1" max="999999" value="5000"></div>
+            <div><label for="practice-high">Maximum</label>
+              <input id="practice-high" inputmode="numeric" type="number" min="1" max="999999" value="12000"></div>
+            <div class="practice-result">
+              <output for="practice-low practice-high" id="practice-verdict"></output>
+              <span id="practice-math"></span>
+            </div>
+          </div>
+          <p class="practice-note">Practice slip 09 · Team 12 · Q7 <span>Practice grades aren’t saved.</span></p>
         </div>
       </section>
     </main>
     ${siteFooter()}
   </div>`;
-  $('.practice-bounds').addEventListener('input', gradeExample);
+  $('.practice-bounds').addEventListener('input', () => gradeExample());
+  $('.practice-axis').addEventListener('input', event => {
+    const {id,value}=event.target;
+    const side=id==='drag-low'?'low':'high';
+    const other=$('#practice-'+(side==='low'?'high':'low')).valueAsNumber;
+    const limit=side==='low'?Math.min:Math.max;
+    $('#practice-'+side).value=Number.isFinite(other)?limit(Number(value),other):value;
+    gradeExample(true);
+  });
   gradeExample();
   if(!storageAvailable)$('#login-error').innerHTML='<div class="error-box">Browser storage is unavailable. Allow this site to store data, then try signing in again. A recovery record is required to protect every saved slip.</div>';
 }
 
-// Read-only illustration of the standard whole-number ratio rule.
-function gradeExample() {
+// Keep the scale still during dragging. Typed bounds can expand the scale.
+function gradeExample(dragging=false) {
   const low = $('#practice-low').valueAsNumber, high = $('#practice-high').valueAsNumber;
   const answer = 7 * 24 * 60;
   const verdict = $('#practice-verdict'), axis = $('.practice-axis');
   const valid = [low, high].every(n => Number.isInteger(n) && n > 0 && n <= 999999);
   const good = valid && low <= answer && answer <= high;
+  const invalid = !valid || low > high;
   verdict.className = good ? 'good' : 'miss';
   verdict.textContent = !valid ? 'Use integers from 1 to 999,999' : low > high ? 'Minimum exceeds maximum'
     : good ? `Good · ratio ${Math.floor(high / low)}` : 'Miss';
-  axis.hidden = !valid || low > high;
+  $('#practice-math').textContent=invalid ? '' : good ? `⌊${num(high)} ÷ ${num(low)}⌋ = ${Math.floor(high/low)}`
+    : answer < low ? 'The answer falls below your minimum.' : 'The answer exceeds your maximum.';
   for (const field of document.querySelectorAll('.practice-bounds input')) {
     field.setAttribute('aria-invalid',String(!field.value || !field.validity.valid || low > high));
   }
-  if (axis.hidden) return;
-  const span = Math.max(high, answer) * 1.1;
+  axis.classList.toggle('invalid',invalid);
+  for (const range of axis.querySelectorAll('input')) range.disabled=invalid;
+  if (invalid) return;
+  const span=dragging ? Number(axis.dataset.limit) : Math.max(16000,Math.ceil(high/4000)*4000);
+  const ticks=$('.ruler-ticks');
+  if (!ticks.childElementCount || Number(axis.dataset.limit)!==span) {
+    axis.dataset.limit=String(span);
+    ticks.innerHTML=Array.from({length:41},(_,i)=>
+      `<i>${i%10===0?`<span>${num(i*span/40)}</span>`:''}</i>`).join('');
+  }
+  for (const [side,value] of [['low',low],['high',high]]) {
+    const slider=$('#drag-'+side);
+    slider.max=String(Math.min(999999,span));
+    slider.value=String(value);
+    slider.setAttribute('aria-valuetext',`${num(value)} minutes`);
+  }
   axis.style.setProperty('--start', (100 * low / span) + '%');
   axis.style.setProperty('--range', (100 * (high - low) / span) + '%');
   axis.style.setProperty('--truth', (100 * answer / span) + '%');
+  axis.classList.toggle('close-bounds',(high-low)/span<.12);
+  axis.classList.toggle('wide-scale',answer/span<.25);
 }
 
 function renderShell() {
@@ -561,9 +598,10 @@ function renderView() {
 function stats() {
   const slips = state.slips || [];
   const good = slips.filter(s => s.good && s.counting).length;
-  return `<dl class="stats-row">
-    <div><dt>Your slips</dt><dd>${num(slips.filter(s => s.is_own).length)}</dd></div>
-    <div><dt>All slips</dt><dd>${num(slips.length)} <small>/ ${num(state.teams.length * state.settings.slip_limit)}</small></dd></div>
+  const mine=slips.filter(s=>s.is_own).length;
+  return `<dl class="desk-tally">
+    <div><dt>Your slips this session</dt><dd>${num(mine)}</dd></div>
+    <div><dt>All slips</dt><dd>${num(slips.length)} / ${num(state.teams.length * state.settings.slip_limit)}</dd></div>
     <div><dt>Good answers</dt><dd>${num(good)}</dd></div>
     <div><dt>Teams</dt><dd>${state.teams.length}</dd></div>
   </dl>`;
@@ -645,7 +683,7 @@ function renderGrade() {
       <aside class="desk-side">
         <div id="desk-stats">${stats()}</div>
         <div class="team-picker">
-          <label for="team-search">Find a team by name</label>
+          <label for="team-search">Find a team by name or number</label>
           <div class="inline-form">
       <input id="team-search" list="team-options" autocomplete="off">
             <button class="btn" data-action="choose-team">Use team</button></div>
@@ -657,10 +695,10 @@ function renderGrade() {
           <div id="mini-board">${miniBoard()}</div>
         </section>
         <details class="desk-instructions"><summary>How to enter a slip</summary>
-          <p>Check the team${numbered?', slip number,':''} and question. Separate numbers with spaces. Commas and shorthand are allowed.</p>
-          <p>Press Enter, then match the saved interval to the paper. ${numbered?'The highest slip number counts, even if you grade the slips out of order.':'The last slip entered counts for each question.'}</p>
+          <p>Separate numbers with spaces. Commas and shorthand are fine. Press Enter and compare the saved bounds with the paper.</p>
+          <p>${numbered?'For the same team and question, the highest slip number counts.':'The last entry counts for each team and question.'}</p>
         </details>
-        <label class="check-label save-sound"><input type="checkbox" id="stamp-sound" ${stampAudio?'checked':''}>Play a stamp sound after saving a slip</label>
+        <label class="check-label save-sound"><input type="checkbox" id="stamp-sound" ${stampAudio?'checked':''}>Sound on save</label>
       </aside>
     </div>`;
   $('#stamp-sound').addEventListener('change',event=>toggleStampSound(event.target.checked));
@@ -681,7 +719,7 @@ function readbackMarkup() {
       <div class="readback-head"><span class="saved-label">${icon("check")} Saved · Slip ${esc(slip.slip_number)}</span><span class="badge ${slip.good?'badge-green':'badge-red'}">${slip.good?'✓ Good interval':slip.invalid_reason?'× Counted as miss':'× Missed answer'}</span></div>
       <h3>${esc(slip.team_name)} <span class="muted">· Team ${esc(slip.team_id)}</span></h3>
       <div class="readback-interval">${esc(interval(slip))}</div>${slip.invalid_reason?`<p class="field-help">Reason: ${esc(slip.invalid_reason)}</p>`:''}<div class="readback-meta"><span>Question <strong>${esc(slip.question)}</strong></span><span>Ratio <strong>${esc(num(slip.ratio))}</strong></span><span>Slips used <strong>${esc(standing?.slips_used??'—')}/${state.settings.slip_limit}</strong></span><span>Score <strong>${esc(num(standing?.score))}</strong></span></div>
-      <p class="field-help">${slip.counting===false?'Saved for the record. A later slip counts for this question.':'This slip is currently counting for this question.'}</p></section>`;
+      <p class="field-help">${slip.counting===false?'A later slip counts for this question.':'Counting toward the score.'}</p></section>`;
 }
 
 function recentMarkup() {
@@ -707,22 +745,49 @@ function matchesSlipSearch(query, item, fallbackText='') {
 }
 
 function renderLog() {
-  $('#main').innerHTML = heading('Submission log','Review, correct, or remove a slip. Every change updates the standings.', isAdmin()?`<button class="btn" data-action="export">${icon('download')} Export workbook</button>`:'') + `<section class="panel">
-      <div class="toolbar">
-      <div class="search-box">
-      <label for="log-search" >Team, grader, slip or question</label>
-      <input id="log-search" type="search" value="${esc(logSearch)}"></div><span class="table-count" id="log-count" role="status"></span></div>
-      <div id="log-table"></div></section>
-      <p class="field-help">${isAdmin()?'As the host, you can correct any entry.':'You can correct entries made in your current sign-in session.'} Superseded slips still count toward the submission limit. Removing a grade returns checked-in paper to clarification; direct entries free their slot.</p>`;
+  const choices=[['all','All submissions'],['current','Counting'],['replaced','Superseded'],['miss','Misses'],['edited','Corrections'],['mine','My slips']];
+  $('#main').innerHTML = heading('Submission log','', isAdmin()?`<button class="btn" data-action="export">${icon('download')} Export workbook</button>`:'') + `
+    <section class="log-book">
+      <div class="log-tools">
+        <div class="search-box">
+          <label for="log-search">Team, grader, slip or question</label>
+          <input id="log-search" type="search" value="${esc(logSearch)}">
+        </div>
+        <div><label for="log-filter">Show</label>
+          <select id="log-filter">${choices.map(([value,label])=>`<option value="${value}" ${value===logFilter?'selected':''}>${label}</option>`).join('')}</select>
+        </div>
+        <span class="table-count" id="log-count" role="status"></span>
+      </div>
+      <details class="log-guidance">
+        <summary>Which submissions can I change?</summary>
+        <p>${isAdmin()?'Organizers can correct any entry.':'You can correct entries from this sign-in session.'} Superseded slips still use a place. Deleting a direct entry frees its place. Checked-in paper goes back for clarification.</p>
+      </details>
+      <div id="log-table"></div>
+    </section>`;
+  $('#log-filter').addEventListener('change',event=>{
+    logFilter=event.target.value;
+    updateLogTable();
+  });
   updateLogTable();
+}
+
+function inLogFilter(slip) {
+  switch (logFilter) {
+    case 'current': return slip.counting;
+    case 'replaced': return !slip.counting;
+    case 'edited': return slip.version>1;
+    case 'mine': return slip.is_own;
+    case 'miss': return !slip.good;
+    default: return true;
+  }
 }
 
 function updateLogTable() {
   const focused = document.activeElement.closest('#log-table button[data-id]');
   const query = logSearch.trim().toLowerCase();
-  const slips = [...state.slips].sort((a,b)=>b.id-a.id).filter(s=>matchesSlipSearch(query,s,`Team ${s.team_id} ${s.team_name} ${s.grader} Q${s.question} slip ${s.slip_number}`));
-  $('#log-count').textContent = `${num(slips.length)} of ${num(state.slips.length)} submissions`;
-  $('#log-table').innerHTML = slips.length ? `<div class="table-wrap"><table><caption class="offscreen">Submitted slips</caption><thead><tr><th>Team</th><th>Slip</th><th>Question</th><th>Interval</th><th>Result</th><th class="numeric">Ratio</th><th>Grader / Time</th><th>Actions</th></tr></thead><tbody>${slips.map(s=>`<tr${s.counting===false?' class="table-faded"':''}><td data-label="Team" class="table-team"><strong>${esc(s.team_name)}</strong><small>Team ${esc(s.team_id)}</small></td><td data-label="Slip" class="mono">${esc(s.slip_number)}</td><td data-label="Question">Q${esc(s.question)}</td><td data-label="Interval" class="table-interval">${esc(interval(s))}</td><td data-label="Result"><span class="badge ${s.good?'badge-green':'badge-red'}">${s.good?'Good':'Miss'}</span><small>${s.counting?'Counting':'Superseded'}</small></td><td data-label="Ratio" class="numeric mono">${esc(num(s.ratio))}</td><td data-label="Grader / Time">${esc(s.grader)}<small>${esc(time(s.created_at))}${s.version>1?' · Edited':''}</small></td><td data-label="Actions">${canEdit(s)?`<div class="table-actions"><button class="btn btn-ghost btn-icon" title="Edit slip" data-action="edit" data-id="${s.id}" aria-label="Edit ${esc(s.team_name)} slip ${s.slip_number}">${icon('edit')}</button><button class="btn btn-ghost btn-icon" title="Delete slip" data-action="delete" data-id="${s.id}" aria-label="Delete ${esc(s.team_name)} slip ${s.slip_number}">${icon('trash')}</button></div>`:'<span class="muted">Read only</span>'}</td></tr>`).join('')}</tbody></table></div>` : empty(query?'No matching slips.':'No slips yet.',query?'Try a different team name, grader, or question.':'Enter the first slip from the grading desk.');
+  const slips = [...state.slips].sort((a,b)=>b.id-a.id).filter(s=>inLogFilter(s) && matchesSlipSearch(query,s,`Team ${s.team_id} ${s.team_name} ${s.grader} Q${s.question} slip ${s.slip_number}`));
+  $('#log-count').textContent = `${num(slips.length)} of ${num(state.slips.length)} ${state.slips.length===1?'submission':'submissions'}`;
+  $('#log-table').innerHTML = slips.length ? `<div class="table-wrap"><table><caption class="offscreen">Submitted slips</caption><thead><tr><th>Team</th><th>Slip</th><th>Question</th><th>Interval</th><th>Result</th><th class="numeric">Ratio</th><th>Grader / time</th><th>Actions</th></tr></thead><tbody>${slips.map(s=>`<tr${s.counting===false?' class="table-faded"':''}><td data-label="Team" class="table-team"><strong>${esc(s.team_name)}</strong><small>Team ${esc(s.team_id)}</small></td><td data-label="Slip" class="mono">${esc(s.slip_number)}</td><td data-label="Question">Q${esc(s.question)}</td><td data-label="Interval" class="table-interval">${esc(interval(s))}</td><td data-label="Result"><span class="badge ${s.good?'badge-green':'badge-red'}">${s.good?'Good':'Miss'}</span><small>${s.counting?'Counting':'Superseded'}</small></td><td data-label="Ratio" class="numeric mono">${esc(num(s.ratio))}</td><td data-label="Grader / Time">${esc(s.grader)}<small>${esc(time(s.created_at))}${s.version>1?' · Edited':''}</small></td><td data-label="Actions">${canEdit(s)?`<div class="table-actions"><button class="btn btn-ghost" title="Edit slip" data-action="edit" data-id="${s.id}" aria-label="Edit ${esc(s.team_name)} slip ${s.slip_number}">Edit</button><button class="btn btn-ghost" title="Delete slip" data-action="delete" data-id="${s.id}" aria-label="Delete ${esc(s.team_name)} slip ${s.slip_number}">Delete</button></div>`:'<span class="muted">Read only</span>'}</td></tr>`).join('')}</tbody></table></div>` : empty(state.slips.length?'No matching slips.':'No slips yet.',state.slips.length?'Change the filter or search for a different slip.':'Enter the first slip from the grading desk.');
   if (focused) {
     const replacement = document.querySelector(`#log-table [data-action="${focused.dataset.action}"][data-id="${focused.dataset.id}"]`);
     (replacement || $('#log-search')).focus({preventScroll:true});
@@ -735,7 +800,7 @@ function compactBoardNumber(value,{width=90,font=20,group=true}={}) {
   const direct=group?num(raw):raw;
   // Measure the rendered typeface: commas are narrower than digits, and normal totals must stay exact.
   if(!boardNumberMeasure)boardNumberMeasure=document.createElement('canvas').getContext('2d');
-  if(boardNumberMeasure)boardNumberMeasure.font=`800 ${font}px ${getComputedStyle(document.body).fontFamily}`;
+  if(boardNumberMeasure)boardNumberMeasure.font=`700 ${font}px Arial, Helvetica, sans-serif`;
   const measured=boardNumberMeasure?boardNumberMeasure.measureText(direct).width:direct.replace(/,/g,'').length*font*.6+(direct.match(/,/g)||[]).length*font*.25;
   if (!/^\d+$/.test(raw) || measured<=width-2) return esc(direct);
   const digits=raw.replace(/^0+(?=\d)/,'');
@@ -747,14 +812,14 @@ function compactBoardNumber(value,{width=90,font=20,group=true}={}) {
 // Total scores stay as exact digit strings. Only question penalties use compact notation.
 function projectorNumberWidth(value,font) {
   if(!boardNumberMeasure)boardNumberMeasure=document.createElement('canvas').getContext('2d');
-  if(boardNumberMeasure)boardNumberMeasure.font=`800 ${font}px ${getComputedStyle(document.body).fontFamily}`;
+  if(boardNumberMeasure)boardNumberMeasure.font=`700 ${font}px Arial, Helvetica, sans-serif`;
   return boardNumberMeasure?boardNumberMeasure.measureText(value).width:value.length*font*.62;
 }
 
 function exactProjectorNumber(value,width,font) {
   const raw=String(value??'0'),text=num(raw),lines=[];
   if(!boardNumberMeasure)boardNumberMeasure=document.createElement('canvas').getContext('2d');
-  if(boardNumberMeasure)boardNumberMeasure.font=`800 ${font}px ${getComputedStyle(document.body).fontFamily}`;
+  if(boardNumberMeasure)boardNumberMeasure.font=`700 ${font}px Arial, Helvetica, sans-serif`;
   const measure=value=>boardNumberMeasure?boardNumberMeasure.measureText(value).width:value.length*font*.62;
   let line='';
   for(const group of text.match(/[^,]+,?/g)||[text]){
@@ -872,7 +937,7 @@ function showScoreRows(content,html) {
 }
 
 function scoreboardLegend() {
-  return `<div class="score-legend"><div class="score-key"><span><b class="key-good">12</b> Penalty</span><span><b class="key-miss">X</b> Miss</span><span><b class="key-blank">—</b> Not graded</span></div><strong class="score-rule">Lower score wins</strong></div>`;
+  return `<div class="score-legend"><div class="score-key"><span><b class="key-good">3</b> Penalty</span><span><b class="key-miss">X</b> Miss</span><span><b class="key-blank">—</b> Not graded</span></div><strong class="score-rule">Lower score wins</strong></div>`;
 }
 
 function scoreboardControls() {
@@ -922,7 +987,7 @@ function boardStatus() {
   if(status){
     status.className=`projector-status ${!boardOnline?'is-offline':lastBoard?.frozen?'is-frozen':'is-live'}`;
     const held=isProjector&&projectorFrame?.display.mode==='round'?' · clock held':'';
-    const message=!boardOnline?(lastBoard?`Offline · ${lastBoard.frozen?'frozen':'saved'} scores${held}`:'Offline · retrying'):lastBoard?.frozen?'Scores frozen':'Live · every 2s';
+    const message=!boardOnline?(lastBoard?`Offline · ${lastBoard.frozen?'frozen':'saved'} scores${held}`:'Offline · retrying'):lastBoard?.frozen?'Scores frozen':'Live scores';
     if(status.textContent!==message)status.textContent=message;
   }
   const sync=$('#projector-sync');
@@ -991,8 +1056,34 @@ function acceptPresentation(frame) {
 
 function presentationControls() {
   if(!isAdmin())return '';
-  const openProjector=view==='board'?'':'<a class="btn btn-small" href="/scoreboard" target="_blank" rel="noopener">Open projector</a>';
-  return `<section id="presentation-controls" class="panel presentation-panel"><div class="panel-head"><h2>Round clock</h2>${openProjector}</div><div class="panel-body"><div class="presentation-summary"><div><span id="presentation-phase">Connecting…</span><time id="presentation-clock"></time></div><p id="presentation-connection" role="status" class="field-help">Loading the shared clock…</p></div><div class="presentation-actions"><button class="btn btn-primary" data-action="presentation" data-presentation="start" disabled>Start contest</button><button class="btn" data-action="presentation" data-presentation="pause" hidden>Pause clock</button><button class="btn btn-primary" data-action="presentation" data-presentation="resume" hidden>Resume clock</button><button class="btn" data-action="presentation" data-presentation="end" hidden>End round</button><button class="btn" data-action="presentation" data-presentation="reveal" disabled>Show final rankings</button><button class="btn" data-action="presentation" data-presentation="round" hidden>Back to question grid</button></div><form id="presentation-duration-form" class="presentation-duration"><div><label for="round-duration">Round length (minutes)</label><input id="round-duration" type="number" min="1" max="240" step="1" value="30" required disabled></div><button class="btn btn-small" type="submit" disabled>Set clock</button><p class="field-help">Setting the clock does not start it.</p></form><p id="presentation-pending" class="presentation-warning" hidden></p><p class="field-help">Final rankings end the round and unfreeze scores. Grading stays open.</p></div></section>`;
+  const board=view==='board';
+  const title=board?'<h2 class="sr-only">Round clock</h2>':
+    '<div class="panel-head"><h2>Round clock</h2><a class="btn btn-small" href="/scoreboard" target="_blank" rel="noopener">Open projector</a></div>';
+  return `<section id="presentation-controls" class="presentation-panel ${board?'board-clock':'panel'}">
+    ${title}
+    <div class="clock-tools">
+      <div class="presentation-summary">
+        <time id="presentation-clock"></time>
+        <div><strong id="presentation-phase">Connecting…</strong><p id="presentation-connection" role="status" class="field-help">Loading the shared clock…</p></div>
+        ${board?'<button id="clock-toggle" type="button" class="btn" aria-expanded="false" aria-controls="clock-actions presentation-duration-form reveal-effect" aria-label="Round controls">Controls</button>':''}
+      </div>
+      <div class="presentation-actions" id="clock-actions">
+        <button class="btn btn-primary" data-action="presentation" data-presentation="start" disabled>Start contest</button>
+        <button class="btn" data-action="presentation" data-presentation="pause" hidden>Pause clock</button>
+        <button class="btn btn-primary" data-action="presentation" data-presentation="resume" hidden>Resume clock</button>
+        <button class="btn" data-action="presentation" data-presentation="end" hidden>End round</button>
+        <button class="btn" data-action="presentation" data-presentation="reveal" disabled aria-describedby="reveal-effect">Show final rankings</button>
+        <button class="btn" data-action="presentation" data-presentation="round" hidden>Back to question grid</button>
+      </div>
+      <form id="presentation-duration-form" class="presentation-duration">
+        <label for="round-duration">Minutes</label>
+        <input id="round-duration" type="number" min="1" max="240" step="1" value="30" required disabled>
+        <button class="btn btn-small" type="submit" disabled>Set clock</button>
+      </form>
+    </div>
+    <p id="reveal-effect" class="field-help">Showing final rankings ends the round and unfreezes scores. Grading stays open.</p>
+    <p id="presentation-pending" class="presentation-warning" hidden></p>
+  </section>`;
 }
 
 function updatePresentationButtons(phase=presentationTime().phase) {
@@ -1003,6 +1094,8 @@ function updatePresentationButtons(phase=presentationTime().phase) {
     button.hidden=!visibility[button.dataset.presentation];
     button.disabled=!presentationOnline||busy||Boolean(pending);
   });
+  const effect=$('#reveal-effect');
+  if(effect)effect.hidden=!visibility.reveal;
   const duration=$('#round-duration');
   if(duration)duration.disabled=phase==='running'||busy||Boolean(pending)||!presentationOnline;
   const save=$('#presentation-duration-form button');
@@ -1051,8 +1144,10 @@ async function changePresentation(action,durationSeconds) {
 
 function roundBoardLayout(teams) {
   const content=$('#board-content'),width=content.clientWidth,height=content.clientHeight;
-  const smallRoster=teams.length<=12;
-  const font=width>=3000?(smallRoster?48:34):width>=1500?(smallRoster?28:18):smallRoster&&width>=720?20:14;
+  // A small field can use larger type while leaving room for all 13 standard questions.
+  const denseFont=width>=3000?34:width>=1500?18:14;
+  const font=teams.length<=12&&width>=720?
+    Math.max(denseFont,Math.floor(Math.min(48,width/48,height/(teams.length*1.5+3)))):denseFont;
   const gap=width>=3000?32:16;
   const columns=width>=1100&&teams.length>24&&lastBoard.settings.question_count<=16?2:1;
   const panel=(width-gap*(columns-1))/columns;
@@ -1108,7 +1203,7 @@ function paintRoundBoard() {
 }
 
 function roundLegend() {
-  return `<div class="round-legend"><span><b class="key-good">3</b> Penalty</span><span><b class="key-miss">X</b> Miss</span><span><b class="key-blank">—</b> Not graded</span><strong>Lower total wins</strong><span class="round-explanation">Only graded slips count here.</span></div>`;
+  return `<div class="round-legend"><span><b class="key-good">3</b> Penalty</span><span><b class="key-miss">X</b> Miss</span><span><b class="key-blank">—</b> Not graded</span><strong>Lower total wins</strong></div>`;
 }
 
 function turnRoundPage(direction,questions=false) {
@@ -1159,7 +1254,8 @@ function paintRankBoard() {
   const minimumColumn=width>=2400?640:width>=1500?420:width>=900?350:260;
   const columns=Math.min(Math.ceil(teams.length/20),Math.max(1,Math.floor((width+gap)/(minimumColumn+gap))));
   const columnWidth=(width-gap*(columns-1))/columns;
-  const font=width>=3000?(teams.length<=12?52:40):width>=1500?(teams.length<=12?34:26):18;
+  const denseFont=width>=3000?40:width>=1500?26:18;
+  const font=teams.length<=12?Math.max(denseFont,Math.floor(Math.min(52,width/36,height/(teams.length*1.5+2)))):denseFont;
   const scoreFont=font*1.05,headerHeight=Math.ceil(font*1.7),usable=Math.max(1,height-headerHeight-2);
   const rankWidth=Math.max(30,font*2.6),padding=width>=2400?32:20;
   const minimumScore=Math.max(font*7.8,projectorNumberWidth('9,999,999,999',scoreFont)+padding+2);
@@ -1187,6 +1283,8 @@ function paintRankBoard() {
 
 function paintBoard() {
   if(!lastBoard||!$('#board-content'))return;
+  const teams=lastBoard.standings;
+  $('#board-content').classList.toggle('has-leaders',teams.length===1||teams.some(team=>team.rank!==1));
   if(isProjector){
     const final=projectorFrame?.display.mode==='final';
     $('.projector-shell').classList.toggle('rank-projector',final);
@@ -1221,18 +1319,26 @@ function changeBoardPage(direction,questions=false) {
 
 async function renderBoardView() {
   const freeze=isAdmin()?`<button class="btn" data-action="freeze">${state.settings.frozen?'Unfreeze board':'Freeze board'}</button>`:'';
-  $('#main').innerHTML=heading('Scoreboard','',`${freeze}<a class="btn btn-primary" href="/scoreboard" target="_blank" rel="noopener">Open projector</a>`)+`
+  $('#main').innerHTML=heading('Scoreboard','',`${freeze}<a class="btn btn-primary board-open-projector" href="/scoreboard" target="_blank" rel="noopener">Open projector ${icon('external')}</a>`)+`
     <section class="staff-scoreboard" aria-label="Public scores">
-      <div class="staff-board-status">
-        <span id="projector-status" role="status" class="projector-status">Connecting…</span><span id="projector-sync"></span>
+      <div class="board-info">
+        <div class="staff-board-status">
+          <span id="projector-status" role="status" class="projector-status">Connecting…</span><span id="projector-sync"></span>
+        </div>
+        ${scoreboardLegend()}
       </div>
-      ${scoreboardLegend()}
       ${scoreRegion('Connecting to the host…')}
       ${scoreboardControls()}
-      <p class="score-footnote">*Only graded slips reduce the number left. Tied teams share a rank. ≈ marks shortened numbers.</p>
+      <p class="score-footnote">* Only graded slips count. Tied teams share a rank. ≈ marks a shortened number.</p>
     </section>`;
   bindScoreSkip();
-  if(isAdmin())$('.page-heading',$('#main')).insertAdjacentHTML('afterend',presentationControls());
+  if(isAdmin()){
+    $('.page-heading',$('#main')).insertAdjacentHTML('afterend',presentationControls());
+    const toggle=$('#clock-toggle');
+    toggle.addEventListener('click',()=>{
+      toggle.setAttribute('aria-expanded',String(toggle.getAttribute('aria-expanded')!=='true'));
+    });
+  }
   if(lastBoard){paintBoard();boardStatus();}
   await Promise.all([refreshBoard(),refreshPresentation()]);
 }
@@ -1242,10 +1348,10 @@ function renderProjector() {
   app.innerHTML=`<main id="main" tabindex="-1" class="projector-shell round-projector">
     <header class="projector-header">
       <div class="projector-title">
-        <a class="projector-brand" href="/" aria-label="Apex Fund home">APEX</a>
+        <a class="projector-brand" href="/" aria-label="Apex Fund home"><img src="/static/favicon.svg" width="48" height="48" alt=""></a>
         <div><h1 id="projector-title">Estimathon</h1><p id="projector-subtitle">Question results</p></div>
       </div>
-      <div class="projector-timer"><span id="projector-phase">Connecting…</span><time id="projector-clock"></time></div>
+      <div class="projector-timer"><time id="projector-clock"></time><span id="projector-phase">Connecting…</span></div>
       <div class="projector-live"><span id="projector-status" role="status" class="projector-status">Connecting…</span><span id="projector-sync"></span></div>
       <div class="projector-actions">
         <button class="projector-fullscreen" data-action="fullscreen" title="Full screen (F)" aria-label="Full screen" aria-pressed="false">
@@ -1399,9 +1505,12 @@ async function refreshBoard() {
 async function renderAudit() {
   const rule = state.settings.numbered_slips ? 'highest numbered' : 'last entered';
   $('#main').innerHTML = heading('Audit grid', `The ${rule} active slip counts for each question.`) +
-    `<section class="panel"><div class="toolbar">
+    `<section class="audit-index">
+    <div class="audit-tools">
       <div class="search-box"><label for="audit-search">Team name or number</label>
         <input id="audit-search" type="search" value="${esc(auditSearch)}"></div>
+      <div><label for="audit-question">Question</label>
+        <select id="audit-question" disabled><option value="">All questions</option></select></div>
       <div id="audit-count" class="table-count" role="status"></div>
     </div><div id="audit-content"><p class="empty">Checking counted submissions…</p></div></section>`;
   await updateAudit();
@@ -1413,13 +1522,26 @@ async function updateAudit() {
   try {
     const data = await api('/api/audit');
     if (!$('#audit-content')||view!=='audit'||request!==auditRequest||token!==session?.token) return;
+    const question=$('#audit-question');
+    const keys=data.questions.map(String);
+    if (!keys.includes(auditQuestion)) auditQuestion='';
+    if (question.dataset.keys!==keys.join(',')) {
+      question.replaceChildren(new Option('All questions',''), ...keys.map(key=>new Option('Q'+key,key)));
+      question.dataset.keys=keys.join(',');
+    }
+    question.value=auditQuestion;
+    question.disabled=!keys.length;
     const renderMatches=()=>{
       const search=auditSearch;
       const teams=data.teams.filter(team=>matchesSlipSearch(search,{team_id:team.id},`Team ${team.id} ${team.name}`));
-      $('#audit-count').textContent=`${teams.length} of ${data.teams.length} teams`;
+      const index=keys.indexOf(auditQuestion);
+      const answered=index<0 ? 0 : teams.filter(t=>t.cells[index]?.slip_id!=null).length;
+      $('#audit-count').textContent=index<0 ? `${teams.length} of ${data.teams.length} teams`
+        : `${answered} of ${teams.length} teams answered Q${auditQuestion}`;
       $('#audit-content').innerHTML = teams.length ? teams.map(team => {
         const unanswered=[], answers=[];
         team.cells.forEach((cell,i)=>{
+          if (index>=0 && index!==i) return;
           const q=esc(data.questions[i]);
           if (cell.slip_id==null) {
             unanswered.push(`<span class="audit-none">Q${q}</span>`);
@@ -1432,17 +1554,19 @@ async function updateAudit() {
           </li>`);
         });
         return `<section class="audit-team">
-          <h2>${esc(team.name)} <small>Team ${team.id} · ${answers.length} / ${team.cells.length} answered</small></h2>
+          <h2>${esc(team.name)} <small>Team ${team.id} · ${team.cells.filter(cell=>cell.slip_id!=null).length} / ${team.cells.length} answered</small></h2>
           <div>${answers.length?`<ul>${answers.join('')}</ul>`:''}
           ${unanswered.length?`<p class="unanswered"><strong>No slip</strong> ${unanswered.join(' ')}</p>`:''}</div>
         </section>`;
       }).join('') : empty('No teams to show.',search?'Try a different team name or number.':'Register a team to start the audit.');
     };
+    question.onchange=()=>{ auditQuestion=question.value; renderMatches(); };
     $('#audit-search').oninput = event => { auditSearch=event.target.value; renderMatches(); };
     renderMatches();
   } catch (error) {
     if (request === auditRequest && $('#audit-content')) {
       $('#audit-search').oninput=null;
+      $('#audit-question').disabled=true;
       $('#audit-content').innerHTML = `<div class="error-box" role="alert">${esc(error.message)}</div><button type="button" class="btn" data-action="retry-audit">Retry audit</button>`;
     }
   }
@@ -1450,7 +1574,7 @@ async function updateAudit() {
 
 function teamRegistrationMarkup() {
   if(teamDraftContestId!==state.contest_id){teamNameDraft='';teamDraftContestId=state.contest_id;lastTeamAdded=null;}
-  return `<section class="panel"><div class="panel-head"><h2>Add a team</h2><span id="team-count" class="badge badge-muted"></span></div><div class="panel-body"><p class="setup-intro">Enter the team name. We’ll assign its team number automatically.</p><form id="add-team-form" data-contest-id="${esc(state.contest_id)}"><label for="new-team-name">Team name</label><div class="team-register-row"><input id="new-team-name" name="name" value="${esc(teamNameDraft)}" maxlength="100" autocomplete="off" required aria-describedby="team-add-help team-add-error"><button class="btn btn-primary" type="submit">Add team</button></div><p id="team-add-help" class="field-help"></p><div id="team-add-error" class="error-box" role="alert"></div></form><div id="team-add-result" class="team-add-result" role="status" aria-live="polite" hidden></div><div id="team-roster-list" class="team-roster-list" role="region" aria-label="Registered teams" tabindex="0"></div></div></section>`;
+  return `<section class="panel"><div class="panel-head"><h2>Add a team</h2><span id="team-count" class="badge badge-muted"></span></div><div class="panel-body"><p class="setup-intro">Team numbers are assigned in registration order.</p><form id="add-team-form" data-contest-id="${esc(state.contest_id)}"><label for="new-team-name">Team name</label><div class="team-register-row"><input id="new-team-name" name="name" value="${esc(teamNameDraft)}" maxlength="100" autocomplete="off" required aria-describedby="team-add-help team-add-error"><button class="btn btn-primary" type="submit">Add team</button></div><p id="team-add-help" class="field-help"></p><div id="team-add-error" class="error-box" role="alert"></div></form><div id="team-add-result" class="team-add-result" role="status" aria-live="polite" hidden></div><div id="team-roster-list" class="team-roster-list" role="region" aria-label="Registered teams" tabindex="0"></div></div></section>`;
 }
 
 function updateSetupTeams() {
@@ -1573,12 +1697,12 @@ function answerKeyMarkup() {
       <div class="panel-head">
       <h2>Answer key</h2><span id="answer-key-count" class="badge badge-muted">${state.questions.length} / ${state.settings.question_count} answers</span></div>
       <div class="panel-body">
-      <p class="setup-intro">Enter the real answer for every question. Team names and numbers stay as they are.</p>
+      <p class="setup-intro">Enter one positive number per question.</p>
       <form id="answer-key-form" data-contest-id="${esc(state.contest_id)}">
       <fieldset id="answer-key-fields" class="answer-key-fields" disabled><legend class="offscreen">Correct answers</legend>
       <div id="answer-key-inputs" class="answer-key-grid">
       <p class="field-help">Loading the answer key…</p></div></fieldset>
-      <p class="field-help">Positive numbers only. You can use 5k, 1.2m, 3.5 T or 3e9. Before saving your first answer key, set the number of questions in Contest rules below.</p>
+      <p class="field-help">You can use 5k, 1.2m, 3.5 T or 3e9. Set the question count in Contest rules before saving the first key.</p>
       <p id="answer-key-change-note" class="field-help">Changes recalculate live scores. A frozen projector keeps its frozen results until you unfreeze it.</p>
       <p id="answer-key-stale" class="field-help" role="status"></p>
       <div id="answer-key-error" class="error-box" role="alert"></div>
@@ -1679,16 +1803,26 @@ function prepareRules() {
 function setupNavigation() {
   const list=$('#setup-jump');
   const targets=document.querySelectorAll('.setup-grid > .stack > .panel h2');
+  const index=$('#setup-index');
+  function jumpTo(title) {
+    title.focus({preventScroll:true});
+    title.scrollIntoView({block:'start'});
+  }
   targets.forEach((title,i)=>{
     title.tabIndex=-1;
     title.classList.add('setup-target');
     list.add(new Option(title.textContent,String(i)));
+    title.id='setup-'+title.textContent.toLowerCase().replaceAll(' ','-');
+    const link=document.createElement('a');
+    link.href='#'+title.id;
+    link.textContent=title.textContent;
+    index.append(link);
   });
+  const anchor=Array.from(targets).find(title=>location.hash==='#'+title.id);
+  if (anchor) jumpTo(anchor);
   $('#setup-jump-form').addEventListener('submit', event=>{
     event.preventDefault();
-    const title=targets[Number(list.value)];
-    title.focus({preventScroll:true});
-    title.scrollIntoView({block:'start'});
+    jumpTo(targets[Number(list.value)]);
   });
 }
 
@@ -1697,18 +1831,19 @@ function renderSetup() {
   const s=state.settings;
   const hasHistory = state.slips.length || queueData?.items.length;
   const hasData = state.teams.length || state.questions.length || state.slips.length;
-  $('#main').innerHTML = heading('Contest setup','Register teams, load your answer key, and invite your graders.',`<button class="btn" data-action="backup">${icon('download')} Back up database</button>
+  $('#main').innerHTML = heading('Contest setup','',`<button class="btn" data-action="backup">${icon('download')} Back up database</button>
       <button class="btn" data-action="export">${icon('download')} Export contest</button>
       <button class="btn btn-danger" data-action="reset">${icon('undo')} Reset contest</button>`) + `<form id="setup-jump-form">
       <label for="setup-jump">Jump to</label>
       <select id="setup-jump" required><option value="">Choose a section</option></select>
       <button class="btn" type="submit">Go to section</button>
-    </form><div class="setup-grid">
+    </form><nav id="setup-index" aria-label="Setup sections"></nav>
+    <div class="setup-grid">
       <div class="stack">${teamRegistrationMarkup()}${answerKeyMarkup()}<section class="panel">
       <div class="panel-head">
       <h2>Import workbook</h2><span id="setup-workbook-count" class="badge ${hasData?'badge-green':'badge-muted'}">${state.teams.length} teams · ${state.questions.length} answers</span></div>
       <div class="panel-body">
-      <p class="setup-intro">Load teams and your answer key together. Importing a workbook replaces the registered team list.</p>
+      <p class="setup-intro">Importing replaces the team list and answer key.</p>
       <a class="btn" href="/api/template" download="estimathon-template.xlsx">${icon('download')} Download Excel template</a>
       <form id="import-form" data-contest-id="${esc(state.contest_id)}">
       <div class="upload-area">
@@ -1766,7 +1901,7 @@ function renderSetup() {
       <div class="panel-head">
       <h2>Paper slips</h2></div>
       <div class="panel-body">
-      <p class="setup-intro">Save two PDFs: a one-page trial and the complete set. Eight teams share each A4 page. Each team stays in the same position across the stack, ready to cut into bundles.</p>
+      <p class="setup-intro">Each A4 sheet fits eight teams. Print the trial page before the full set.</p>
       <a class="paper-branding" href="/" aria-label="Estimathon home"><img src="/static/branding/estimathon.webp" alt="Estimathon"><img src="/static/branding/apex-fund.webp" alt="Apex Fund"></a>
       <label for="print-team">Teams to include</label>
       <select id="print-team"><option value="all">All teams (${state.teams.length})</option>${state.teams.map(t=>`<option value="${t.id}">${esc(t.id+' · '+t.name)}</option>`).join('')}</select>
@@ -1774,8 +1909,8 @@ function renderSetup() {
       <input id="print-codes" type="checkbox"><span>Include optional scanner QR codes<small>Not needed for manual grading. Requires a QR-capable scanner.</small></span></label>
       <button class="btn section-gap" data-action="paper-pdf" ${!state.teams.length?'disabled':''}>${icon('download')} Save PDFs</button>
       <p class="field-help">8 slips per A4 page · no outer margins or gaps</p>
-      <p class="field-help">Print single-sided at 100% / actual size, with automatic scaling off. Keep each group of ${s.slip_limit} pages together; align the stack and cut along the shared lines. Discard the trial sheet.</p>
-      <p class="field-help">The PDF has no outer margins. A printer may still leave an unprintable edge; use borderless A4 if available.</p>
+      <p class="field-help">Print single-sided at 100% with scaling off. Discard the trial. Stack each set of ${s.slip_limit} pages in order and cut along the lines to separate teams.</p>
+      <p class="field-help">Use borderless A4 if your printer clips the edges.</p>
       <div id="paper-downloads" class="section-gap" hidden aria-live="polite"></div></div></section>
       <section class="panel">
       <div class="panel-head">
@@ -1829,7 +1964,7 @@ async function refreshState(force = false) {
   state = next;
   if(paperDownloads&&paperDownloads.fingerprint!==paperSetupFingerprint(state,paperDownloads.selected))clearPaperDownloads();
   const contestChanged = previous?.contest_id && previous.contest_id !== next.contest_id;
-  if(contestChanged){rulesDraft=null;teamNameDraft='';teamDraftContestId=next.contest_id;lastTeamAdded=null;answerDraft=null;registrationStatus=null;answerRequest++;registrationRequest++;}
+  if(contestChanged){rulesDraft=null;logFilter='all';logSearch='';auditSearch='';auditQuestion='';teamNameDraft='';teamDraftContestId=next.contest_id;lastTeamAdded=null;answerDraft=null;registrationStatus=null;answerRequest++;registrationRequest++;}
   if (contestChanged) { projectorFrame=null;presentationRequest++;presentationDurationDraft=null;lastReadback = null; queueData=null; if(gradeSelection)gradeSelection.stale=true;saveWorkflow();if (dialog.open) dialog.close(); }
   if (lastReadback) {
     const slip = state.slips.find(s => s.id === lastReadback.slip.id);
@@ -1850,8 +1985,11 @@ async function refreshState(force = false) {
       if ($('#team-options')) $('#team-options').innerHTML=state.teams.map(team=>`<option value="${esc(team.id+' · '+team.name)}"></option>`).join('');
     }
   } else if(view==='setup'){if(contestChanged)renderSetup();else{updateSetupTeams();loadAnswerKey();}}
-  else if (view === 'log' && !dialog.open) updateLogTable();
-  else if (view === 'audit') await updateAudit();
+  else if (view === 'log' && !dialog.open) {
+    if (contestChanged) renderLog();
+    else updateLogTable();
+  }
+  else if (view === 'audit') await (contestChanged ? renderAudit() : updateAudit());
   if (view === 'board') {
     const freeze = $('[data-action="freeze"]');
     if (freeze) freeze.innerHTML = `${state.settings.frozen?'Unfreeze board':'Freeze board'}`;
@@ -2359,7 +2497,7 @@ document.addEventListener('keydown',event=>{
   if(event.key==='Enter'&&event.target.id==='team-search'){event.preventDefault();chooseTeam();}
 });
 window.addEventListener('hashchange',()=>{
-  const next=location.hash.slice(1)||'grade';
+  const next=currentView();
   if(session&&!isPublic&&next!==view&&['grade','queue','log','board','audit','setup'].includes(next)){
     if(next==='setup'&&!isAdmin())return;view=next;renderView();
   }
